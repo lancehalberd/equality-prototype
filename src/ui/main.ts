@@ -33,7 +33,7 @@ function draw(note = '') {
   const drawn = map.dataset.level === level.id;
   // Redrawing replaces every button, so put keyboard focus back on the same one.
   const f = document.activeElement as HTMLElement | null, d = f?.dataset ?? {};
-  const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]` : 'inv' in d ? `#tray [data-tile="${d.tile}"]` : null;
+  const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d || d.pick ? `#tray [data-tile="${d.tile}"]` : null;
   map.innerHTML = mapHtml({ level, s: state, sel, done: save.done });
   tray.innerHTML = trayHtml(state, sel);
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
@@ -91,13 +91,15 @@ function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
 const go = (room: string) => (s: State) => walk(level, s, room);
 
 function walkTo(room: string) {
-  if (room === state.at) { if (sel) { sel = null; draw(); } return; }
-  act([go(room)]);
+  if (room !== state.at) act([go(room)]);
 }
-function pick(key: string) {
+function pick(key: string): boolean {
   const [room, i] = key.split(':') as [string, string];
-  act([go(room), s => pickUp(level, s, room, Number(i))]);
+  return act([go(room), s => pickUp(level, s, room, Number(i))]);
 }
+/** Redraws with a new selection, keeping whatever the last move reported. */
+function select(next: Selection, note = '') { sel = next; draw($('status').textContent || note); }
+const HELD = 'Now click a blank space, or anywhere else to let go.';
 /** Walks to the equation if needed, or says why that is impossible. */
 function near(eq: string): string | null {
   const room = whereToStand(level, state, eq);
@@ -107,17 +109,19 @@ function near(eq: string): string | null {
 function put(tile: Tile, eq: string, slot: number) {
   const room = near(eq);
   if (!room) return;
-  const quick = sel && 'eq' in sel;
-  if (!act([go(room), s => place(level, s, tile, eq, slot)])) return;
-  // When filling space by space, move on to the next empty one on the same side.
-  const { eq: e } = equationOf(level, eq), row = state.slots[eq]!;
-  const nextSlot = quick ? row.findIndex((t, i) => !t && i > slot && e.slotSides[i] === e.slotSides[slot]) : -1;
-  sel = nextSlot >= 0 ? { eq, slot: nextSlot } : null;
-  draw($('status').textContent ?? '');
+  const quick = !!sel && 'eq' in sel;
+  if (act([go(room), s => place(level, s, tile, eq, slot)])) select(quick ? spaceAfter(eq, slot) : null);
 }
-function lift(eq: string, slot: number) {
-  const room = near(eq);
-  if (room && act([go(room), s => take(level, s, eq, slot)])) { sel = null; draw($('status').textContent ?? ''); }
+/** When filling space by space, the next empty one on the same side. */
+function spaceAfter(eq: string, slot: number): Selection {
+  const { eq: e } = equationOf(level, eq), row = state.slots[eq]!;
+  const next = row.findIndex((t, i) => !t && i > slot && e.slotSides[i] === e.slotSides[slot]);
+  return next >= 0 ? { eq, slot: next } : null;
+}
+/** Takes a tile back. A click also selects it, ready to place somewhere else. */
+function lift(eq: string, slot: number, hold: boolean) {
+  const room = near(eq), tile = state.slots[eq]![slot]!;
+  if (room && act([go(room), s => take(level, s, eq, slot)])) select(hold ? { tile } : null, hold ? HELD : '');
 }
 
 /** Walks to an equation from wherever the moves before this one left the player, and places a tile. */
@@ -128,9 +132,9 @@ const deliver = (tile: Tile, eq: string, slot: number) => (s: State): Outcome =>
   return w.ok ? place(level, w.state, tile, eq, slot) : w;
 };
 /** Drags a loose tile straight into an equation: walk to it, pick it up, walk on, place it. */
-function carryLoose(key: string, tile: Tile, eq: string, slot: number) {
+function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean {
   const [room, i] = key.split(':') as [string, string];
-  act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
+  return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
 }
 /**
  * Drags a tile from one space to another. Taking it can close a door, so when it can be
@@ -176,7 +180,7 @@ function finish() {
 }
 
 const RULES = `<h2>Rules</h2><ul>
-<li>Click a tile, then a blank space. You can also click the space first. Click a placed tile to take it back.</li>
+<li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back. Click anywhere else to let go.</li>
 <li>Or drag: from your tiles, from the floor of a room, or from one equation to another.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
 <li>A door is open only while its equation is true. The yellow arrows show which side you must stand on to change it.</li>
@@ -196,13 +200,21 @@ function press(el: Element | null) {
     const tile = d.tile!;
     if (sel && 'eq' in sel) return put(tile, sel.eq, sel.slot);
     sel = sel && sel.tile === tile ? null : { tile };
-    draw(sel ? 'Now click a blank space.' : '');
-  } else if (d.pick) pick(d.pick);
+    draw(sel ? HELD : '');
+  } else if (d.pick) {
+    // A tile just picked up acts as if it was clicked again in the tray.
+    const tile = d.tile!;
+    if (sel && 'eq' in sel) {
+      const { eq, slot } = sel;
+      if (carryLoose(d.pick, tile, eq, slot)) select(spaceAfter(eq, slot));
+    } else if (pick(d.pick)) select({ tile }, HELD);
+    else select(null);
+  }
   else if (d.eq) {
     const slot = Number(d.slot);
-    if (state.slots[d.eq]![slot]) {
-      if (sel && 'tile' in sel) put(sel.tile, d.eq, slot); else lift(d.eq, slot);
-    } else if (sel && 'tile' in sel) put(sel.tile, d.eq, slot);
+    // Always take a placed tile, even while holding one, so a row can be emptied click by click.
+    if (state.slots[d.eq]![slot]) lift(d.eq, slot, true);
+    else if (sel && 'tile' in sel) put(sel.tile, d.eq, slot);
     else { sel = { eq: d.eq, slot }; draw(state.inventory.length ? 'Now click a tile to put there.' : 'You have no tiles to put there yet.'); }
   } else if (d.portal) {
     const id = d.portal, home = level.rooms.find(r => r.portals?.includes(id))!.id;
@@ -241,12 +253,17 @@ function drop(e: PointerEvent, cancelled: boolean) {
     else if (at?.closest('footer')) pick(loose);
   } else if (!eq) {
     if (to) put(g.tile, to.eq!, Number(to.slot));
-  } else if (!to) lift(eq, Number(slot));
+  } else if (!to) lift(eq, Number(slot), false);
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
 }
 document.addEventListener('pointerup', e => drop(e, false));
 document.addEventListener('pointercancel', e => drop(e, true));
 for (const box of [map, tray]) box.addEventListener('click', e => { if (skipClick) { skipClick = false; return; } press(e.target as Element); });
+
+// A click on anything but a tile or a space lets go of the selection. This runs before the click's own action.
+document.addEventListener('click', e => {
+  if (sel && !(e.target as Element).closest('[data-inv],[data-pick],[data-eq]')) { sel = null; draw(); }
+}, true);
 
 function undo() { const s = history.pop(); if (s) { state = s; sel = null; keep(); draw('Took back the last move.'); stand(); } }
 $('undo').onclick = undo;

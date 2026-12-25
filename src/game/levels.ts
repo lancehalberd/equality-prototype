@@ -4,7 +4,7 @@ import type { Level } from './types.ts';
 export const LEVELS: Level[] = [
   {
     id: 'borrowed', title: 'Borrowed tiles', reward: '4',
-    intro: 'Click a tile to pick it up, then put it in a door’s blank space. A true equation opens the door, and you can take your tiles back at any time.',
+    intro: 'Click a tile to pick it up, then click a door’s blank space to place it. A true equation opens the door, and you can take your tiles back at any time.',
     hint: 'The first door only has to stay open long enough for you to collect what’s behind it.',
     start: 'a',
     rooms: [

@@ -1,0 +1,36 @@
+# Both Sides (working title)
+
+A math puzzle game prototype. Collect numbers and operators, and place them in
+equations to open doors and vaults.
+
+Needs Node 22.18 or newer.
+
+    npm install
+    npm run dev      play at http://localhost:5173, rebuilt when you save
+    npm run build    type-check and write dist/index.html, one file you can open or host
+    npm test         math, rules, and a check that every level can be solved
+    npm run solve    print a shortest solution for every level
+
+## Where things are
+
+- `src/game/levels.ts`: all levels and the hub. Start here to make a level.
+- `src/game/rules.ts`: picking up, placing, taking back, vault locking.
+- `src/game/access.ts`: where the player stands and what they can reach.
+- `src/game/solver.ts`: finds a shortest solution.
+- `src/math/`: exact values (fractions, radicals, π, e) and reading a row of tiles.
+- `src/ui/`: drawing, input, saved progress.
+
+## Writing a level
+
+Equations are text, one token per space:
+
+    _ _ 3 = 21                 two blanks, then a carved 3
+    [12] = _ + _               a vault that starts out holding a 12
+    [π] × 9 = π × _ ^ _        carved and held tiles can be mixed
+
+A door belongs to rooms `a` and `b`. Its equation can be changed from room `a`,
+or from both rooms with `panel: 'both'`. Give a room `glass: true` to show what is
+inside before the player gets there. Set `surprise: true` on a level to hide its reward.
+
+Run `npm run solve` after a change. It lists the shortest route, which is a quick
+way to spot shortcuts you did not intend.

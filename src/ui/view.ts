@@ -1,0 +1,109 @@
+/** Turns a level and its state into HTML. Reads the rules, never changes them. */
+import { tileKind, type Tile } from '../math/expr.ts';
+import type { Door, Level, Room } from '../game/types.ts';
+import { type Cell, type Side, type SideResult } from '../game/equation.ts';
+import { equationOf, isOpen, lockedReason, result, type State } from '../game/rules.ts';
+import { reachableRooms, whereToStand } from '../game/access.ts';
+import { levelById, LEVELS } from '../game/levels.ts';
+
+export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t);
+const NAMES: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '!': 'factorial', 'π': 'pi' };
+export const say = (t: Tile) => NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t);
+
+export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
+  `<button type="button" class="tile ${tileKind(t)} ${cls}" ${data} data-tile="${t}" aria-label="${label}">${face(t)}${extra}</button>`;
+
+const PADLOCK = '<svg class="pad" viewBox="0 0 20 24" aria-hidden="true"><path d="M5 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="#fff" stroke-width="3"/><rect x="1" y="10" width="18" height="13" rx="3" fill="#ffc933"/><path d="M10 14v5" stroke="#1a2a78" stroke-width="3" stroke-linecap="round"/></svg>';
+const STAIRS = '<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28 28 0 0 1 56 0v28z" fill="#fffdf6"/><path d="M11 60V33a21 21 0 0 1 42 0v27z" fill="#7fd0ea"/><circle cx="38" cy="28" r="9" fill="#ffc933"/><path d="M11 47q12-11 23-3t19-3v19H11z" fill="#0b6b56"/><path d="M26 60q3-10 9-14l4 1q-4 6-1 13z" fill="#ffe9b8"/></svg>';
+export const PLAYER = '<svg viewBox="0 0 46 62" aria-hidden="true"><ellipse cx="23" cy="56" rx="17" ry="5" fill="#0b154866"/><path d="M8 54q0-26 15-26t15 26q-15 5-30 0z" fill="#0b6b56"/><path d="M23 28q15 0 15 26-6 2-11 2.400 4-16-4-28.400z" fill="#084f40"/><path d="M16 41h14M16 47h14" stroke="#ffc933" stroke-width="3.500" stroke-linecap="round"/><circle cx="23" cy="20" r="12" fill="#ffd9b8"/><path d="M10 19Q9 5 23 5t13 14q-6-6-13-5.500T10 19z" fill="#43163f"/><circle cx="19" cy="21" r="1.800" fill="#1a2a78"/><circle cx="28" cy="21" r="1.800" fill="#1a2a78"/><path d="M20 26q3.500 2.500 7 0" fill="none" stroke="#1a2a78" stroke-width="1.600" stroke-linecap="round"/></svg>';
+
+function arch(id: string, done: boolean): string {
+  const l = levelById(id), n = LEVELS.indexOf(l) + 1, r = l.reward!;
+  const shown = done || !l.surprise;
+  const kind = tileKind(r), fill = !shown ? '#7f92e6' : kind === 'operator' ? '#ffc933' : kind === 'constant' ? '#cf2440' : '#fffdf6';
+  const ink = shown && kind === 'constant' ? '#fff' : '#1a2a78';
+  return `<button type="button" class="arch" data-portal="${id}" aria-label="Level ${n}, ${esc(l.title)}. ${done ? 'Finished. Won' : 'Wins'} ${shown ? say(r) : 'a surprise tile'}">
+<svg viewBox="0 0 92 96"><path d="M4 94V46a42 42 0 0 1 84 0v48z" fill="${done ? '#5fd0ae' : '#fffdf6'}"/><path d="M13 94V47a33 33 0 0 1 66 0v47z" fill="#1a2a78"/><path d="M13 94l14-14h38l14 14z" fill="#4a62c9"/>
+<text x="46" y="38" text-anchor="middle" font-family="Literata,serif" font-weight="700" font-size="20" fill="#fff">${n}</text>
+<rect x="27" y="45" width="38" height="36" rx="6" fill="${fill}"${done ? ' opacity=".45"' : ''}/><text x="46" y="71" text-anchor="middle" font-family="Literata,serif" font-weight="700" font-size="22" fill="${ink}">${shown ? r : '?'}</text></svg>
+<span class="t">${esc(l.title)}${done ? '\u00a0✓' : ''}</span></button>`;
+}
+
+interface Ctx { level: Level; s: State; sel: Selection; done: string[] }
+
+function cells(c: Ctx, id: string, list: Cell[]): string {
+  const near = whereToStand(c.level, c.s, id);
+  return list.map(x => {
+    if ('fixed' in x) return `<span class="fix">${face(x.fixed)}</span>`;
+    const t = c.s.slots[id]![x.slot], data = `data-eq="${id}" data-slot="${x.slot}"`;
+    if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);
+    const free = near && !lockedReason(c.level, { ...c.s, at: near }, id, x.slot);
+    const aim = c.sel && 'eq' in c.sel && c.sel.eq === id && c.sel.slot === x.slot;
+    return `<button type="button" class="slot ${aim ? 'aim' : free && c.sel && 'tile' in c.sel ? 'can' : ''}" ${data} aria-label="Empty space ${x.slot + 1}"></button>`;
+  }).join('');
+}
+
+const sideText = (r: SideResult) => r.text ?? '';
+function note(L: SideResult, R: SideResult): string {
+  if (L.error || R.error) return L.error ?? R.error!;
+  return L.full && R.full ? `${sideText(L)} is not ${sideText(R)}` : '';
+}
+
+function vault(c: Ctx, id: string): string {
+  const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id), free = c.s.freeSide[id];
+  const side = (w: Side) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${cells(c, id, eq.cells.filter(x => x.side === w))}</div>`;
+  const text = r.solved ? 'Equal: take from either side' : note(r.L, r.R) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(free === 'L' ? r.R : r.L)} to unlock the other`;
+  return `<div class="vault" data-id="${id}"><div class="row">${side('L')}<span class="fix">=</span>${side('R')}</div><div class="note">${esc(text)}</div></div>`;
+}
+
+interface Spot { x: number; y: number; vertical: boolean; way: [number, number, number, number] }
+/** Where a door sits: the middle of the gap between its two rooms. */
+export function doorSpot(level: Level, d: Door): Spot {
+  const a = level.rooms.find(r => r.id === d.a)!, b = level.rooms.find(r => r.id === d.b)!;
+  const x0 = Math.max(a.x, b.x), x1 = Math.min(a.x + a.w, b.x + b.w), y0 = Math.max(a.y, b.y), y1 = Math.min(a.y + a.h, b.y + b.h);
+  const x = (x0 + x1) / 2, y = (y0 + y1) / 2, vertical = x1 > x0;
+  return { x, y, vertical, way: vertical ? [x - 40, y1, 80, y0 - y1] : [x1, y - 34, x0 - x1, 68] };
+}
+
+function door(c: Ctx, d: Door): string {
+  const p = doorSpot(c.level, d), open = isOpen(c.level, c.s, d.id);
+  const way = `<div class="way ${open ? 'open' : ''}" style="left:${p.way[0]}px;top:${p.way[1]}px;width:${p.way[2]}px;height:${p.way[3]}px"></div>`;
+  const seen = [d.a, d.b].some(id => c.s.seen.includes(id) || c.level.rooms.find(r => r.id === id)!.glass);
+  if (!seen) return `${way}<div class="plaque unseen" style="left:${p.x}px;top:${p.y}px">?</div>`;
+  const a = c.level.rooms.find(r => r.id === d.a)!, b = c.level.rooms.find(r => r.id === d.b)!;
+  const first = p.vertical ? a.y < b.y : a.x < b.x, [lo, hi] = p.vertical ? ['n', 's'] : ['w', 'e'];
+  const arrows = [first ? lo : hi, ...(d.panel === 'both' ? [first ? hi : lo] : [])];
+  const r = result(c.level, c.s, d.id), { eq } = equationOf(c.level, d.id);
+  const L = eq.cells.filter(x => x.side === 'L'), R = eq.cells.filter(x => x.side === 'R');
+  return `${way}<div class="plaque ${open ? 'open' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
+<div class="row">${cells(c, d.id, L)}<span class="fix">=</span>${cells(c, d.id, R)}</div><div class="note">${open ? 'Open' : esc(note(r.L, r.R)) || 'Closed'}</div></div>`;
+}
+
+function room(c: Ctx, r: Room, near: Set<string>): string {
+  const pos = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  const seen = c.s.seen.includes(r.id);
+  if (!seen && !r.glass && !r.goal) return `<div class="room dark" style="${pos}" aria-label="A room you haven’t seen">?</div>`;
+  const cls = r.id === c.s.at ? 'here' : near.has(r.id) ? 'near' : 'far';
+  const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
+  return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
+${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
+${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${c.level.id === 'hub' ? 'The way out' : 'Exit'}</button>` : ''}</div>`;
+}
+
+export function mapHtml(c: Ctx): string {
+  const near = reachableRooms(c.level, c.s);
+  return c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
+}
+
+const order = (t: Tile) => ({ number: 0, constant: 1, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
+export function trayHtml(s: State, sel: Selection): string {
+  const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
+  if (!kinds.length) return '<span class="none">Your tiles appear here when you pick them up.</span>';
+  return kinds.map(t => {
+    const n = s.inventory.filter(x => x === t).length;
+    return tileHtml(t, 'data-inv', `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : '', n > 1 ? `<span class="count">${n}</span>` : '');
+  }).join('');
+}

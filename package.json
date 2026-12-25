@@ -1,0 +1,21 @@
+{
+  "name": "both-sides",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/build.mjs --serve",
+    "build": "tsc && node scripts/build.mjs",
+    "check": "tsc",
+    "test": "node --test test/*.test.ts",
+    "solve": "node scripts/solve.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "5.9"
+  }
+}

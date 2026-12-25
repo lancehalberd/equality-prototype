@@ -3,7 +3,7 @@ import type { Tile } from '../math/expr.ts';
 import type { Level } from '../game/types.ts';
 import { HUB, LEVELS, levelById } from '../game/levels.ts';
 import { isDone, isOpen, newState, pickUp, place, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
-import { route, whereToStand } from '../game/access.ts';
+import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, say, tileHtml, trayHtml, type Selection } from './view.ts';
 import { load, store } from './save.ts';
 
@@ -71,18 +71,20 @@ function keep() { save.where = level.id; save.states[level.id] = state; store(sa
 /** Applies a list of rule moves as one step that Undo takes back together. */
 function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
   let s = state;
+  const path = [s.at];
   for (const m of moves) {
     const o = m(s);
     if (!o.ok) { draw(o.why); return false; }
+    if (o.state.at !== s.at) path.push(...route(level, s, o.state.at)!.slice(1));
     s = o.state;
   }
-  const before = state, path = route(level, before, s.at);
+  const before = state;
   const shut = level.doors.some(d => isOpen(level, before, d.id) && !isOpen(level, s, d.id));
   const opened = level.doors.some(d => !isOpen(level, before, d.id) && isOpen(level, s, d.id));
   history.push(before); state = s;
   keep();
   draw(shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : note);
-  if (path && path.length > 1) animateWalk(path); else stand();
+  if (path.length > 1) animateWalk(path); else stand();
   if (isDone(level, state) && !isDone(level, before)) finish();
   return true;
 }
@@ -118,6 +120,33 @@ function lift(eq: string, slot: number) {
   if (room && act([go(room), s => take(level, s, eq, slot)])) { sel = null; draw($('status').textContent ?? ''); }
 }
 
+/** Walks to an equation from wherever the moves before this one left the player, and places a tile. */
+const deliver = (tile: Tile, eq: string, slot: number) => (s: State): Outcome => {
+  const room = whereToStand(level, s, eq);
+  if (!room) return { ok: false, why: 'There’s no open way to carry that tile there.' };
+  const w = walk(level, s, room);
+  return w.ok ? place(level, w.state, tile, eq, slot) : w;
+};
+/** Drags a loose tile straight into an equation: walk to it, pick it up, walk on, place it. */
+function carryLoose(key: string, tile: Tile, eq: string, slot: number) {
+  const [room, i] = key.split(':') as [string, string];
+  act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
+}
+/**
+ * Drags a tile from one space to another. Taking it can close a door, so when it can be
+ * taken from either side, use the side that still leads to where the tile is going.
+ */
+function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slot: number) {
+  const first = near(from);
+  if (!first) return;
+  const plan = (room: string) => [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
+  const works = (room: string) => {
+    let s = state;
+    return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
+  };
+  act(plan([first, ...standingRooms(level, from)].find(works) ?? first));
+}
+
 /* ---------- levels ---------- */
 
 function enter(id: string, fresh = false) {
@@ -147,7 +176,8 @@ function finish() {
 }
 
 const RULES = `<h2>Rules</h2><ul>
-<li>Click a tile, then a blank space. You can also click the space first, or drag. Click a placed tile to take it back.</li>
+<li>Click a tile, then a blank space. You can also click the space first. Click a placed tile to take it back.</li>
+<li>Or drag: from your tiles, from the floor of a room, or from one equation to another.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
 <li>A door is open only while its equation is true. The yellow arrows show which side you must stand on to change it.</li>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
@@ -185,7 +215,7 @@ let drag: { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElem
 let skipClick = false;
 document.addEventListener('pointerdown', e => {
   skipClick = false;
-  const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile[data-eq]');
+  const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile');
   if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null };
 });
 document.addEventListener('pointermove', e => {
@@ -205,17 +235,14 @@ function drop(e: PointerEvent, cancelled: boolean) {
   g.ghost.remove(); skipClick = true; sel = null;
   if (cancelled) return;
   const at = document.elementFromPoint(e.clientX, e.clientY), to = at?.closest<HTMLElement>('[data-eq]')?.dataset;
-  const { eq, slot } = g.from.dataset;
-  if (!eq) { if (to) put(g.tile, to.eq!, Number(to.slot)); return; }
-  if (to?.eq === eq && to.slot === slot) return;
-  if (!to) return lift(eq, Number(slot));
-  const a = near(eq);
-  if (!a) return;
-  act([go(a), s => take(level, s, eq, Number(slot)), s => {
-    const b = whereToStand(level, s, to.eq!);
-    const w: Outcome = b ? walk(level, s, b) : { ok: false, why: 'Taking that tile closes the way there.' };
-    return w.ok ? place(level, w.state, g.tile, to.eq!, Number(to.slot)) : w;
-  }]);
+  const { eq, slot, pick: loose } = g.from.dataset;
+  if (loose) {
+    if (to) carryLoose(loose, g.tile, to.eq!, Number(to.slot));
+    else if (at?.closest('footer')) pick(loose);
+  } else if (!eq) {
+    if (to) put(g.tile, to.eq!, Number(to.slot));
+  } else if (!to) lift(eq, Number(slot));
+  else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
 }
 document.addEventListener('pointerup', e => drop(e, false));
 document.addEventListener('pointercancel', e => drop(e, true));

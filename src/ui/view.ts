@@ -1,7 +1,8 @@
 /** Turns a level and its state into HTML. Reads the rules, never changes them. */
 import { tileKind, type Tile } from '../math/expr.ts';
-import type { Door, Level, Room } from '../game/types.ts';
-import { type Cell, type Side, type SideResult } from '../game/equation.ts';
+import type { Chest, Door, Level, Room } from '../game/types.ts';
+import { formatDecimal } from '../math/value.ts';
+import { type Cell, check, type Side, type SideResult } from '../game/equation.ts';
 import { equationOf, isOpen, lockedReason, result, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { levelById, LEVELS } from '../game/levels.ts';
@@ -33,12 +34,14 @@ function arch(id: string, done: boolean): string {
 <span class="t">${esc(l.title)}${done ? '\u00a0✓' : ''}</span></button>`;
 }
 
-interface Ctx { level: Level; s: State; sel: Selection; done: string[] }
+interface Ctx { level: Level; s: State; sel: Selection; done: string[]; decimals: boolean }
 
 function cells(c: Ctx, id: string, list: Cell[]): string {
-  const near = whereToStand(c.level, c.s, id);
+  const near = whereToStand(c.level, c.s, id), used = c.s.opened[id];
   return list.map(x => {
     if ('fixed' in x) return `<span class="fix">${face(x.fixed)}</span>`;
+    // Something opened for good shows how it was solved, carved in place.
+    if (used) return used[x.slot] ? `<span class="fix">${face(used[x.slot]!)}</span>` : '';
     const t = c.s.slots[id]![x.slot], data = `data-eq="${id}" data-slot="${x.slot}"`;
     if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);
     const free = near && !lockedReason(c.level, { ...c.s, at: near }, id, x.slot);
@@ -49,15 +52,37 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
 
 const sideText = (r: SideResult) => r.text ?? '';
 function note(L: SideResult, R: SideResult): string {
-  if (L.error || R.error) return L.error ?? R.error!;
-  return L.full && R.full ? `${sideText(L)} is not ${sideText(R)}` : '';
+  if (!L.full || !R.full) return '';
+  return L.error ?? R.error ?? `${sideText(L)} is not ${sideText(R)}`;
+}
+
+/** The current value of each side as a decimal, or a dash when it has none yet. */
+function decimals(c: Ctx, id: string): Record<Side, string> {
+  const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!);
+  const text = (x: SideResult) => `<span class="dec">${x.value ? formatDecimal(x.value) : '–'}</span>`;
+  return { L: text(r.L), R: text(r.R) };
+}
+const sidesHtml = (c: Ctx, id: string) => {
+  const { eq } = equationOf(c.level, id), dec = c.decimals ? decimals(c, id) : null;
+  const side = (w: Side) => `<div class="half"><div class="row">${cells(c, id, eq.cells.filter(x => x.side === w))}</div>${dec ? dec[w] : ''}</div>`;
+  return `<div class="row both">${side('L')}<span class="fix">=</span>${side('R')}</div>`;
+};
+/** The line under an equation. The decimal values take its place when they are switched on. */
+const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
+function chest(c: Ctx, b: Chest): string {
+  const open = b.id in c.s.opened, r = result(c.level, c.s, b.id);
+  const inside = open ? '<span class="empty">Empty</span>' : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
+  const label = open ? 'Open chest, empty' : b.hidden ? 'Chest, contents unknown' : `Chest holding ${b.tiles.map(say).join(', ')}`;
+  return `<div class="chest ${open ? 'open' : ''}" data-id="${b.id}" role="group" aria-label="${label}"><div class="lid">${inside}</div>${open ? '' : '<span class="clasp"></span>'}
+<div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : note(r.L, r.R))}</div></div>`;
 }
 
 function vault(c: Ctx, id: string): string {
   const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id), free = c.s.freeSide[id];
-  const side = (w: Side) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${cells(c, id, eq.cells.filter(x => x.side === w))}</div>`;
+  const dec = c.decimals ? decimals(c, id) : null;
+  const side = (w: Side) => `<div class="half"><div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${cells(c, id, eq.cells.filter(x => x.side === w))}</div>${dec ? dec[w] : ''}</div>`;
   const text = r.solved ? 'Equal: take from either side' : note(r.L, r.R) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(free === 'L' ? r.R : r.L)} to unlock the other`;
-  return `<div class="vault" data-id="${id}"><div class="row">${side('L')}<span class="fix">=</span>${side('R')}</div><div class="note">${esc(text)}</div></div>`;
+  return `<div class="vault" data-id="${id}"><div class="row both">${side('L')}<span class="fix">=</span>${side('R')}</div>${noteHtml(c, text)}</div>`;
 }
 
 interface Spot { x: number; y: number; vertical: boolean; way: [number, number, number, number] }
@@ -76,11 +101,12 @@ function door(c: Ctx, d: Door): string {
   if (!seen) return `${way}<div class="plaque unseen" style="left:${p.x}px;top:${p.y}px">?</div>`;
   const a = c.level.rooms.find(r => r.id === d.a)!, b = c.level.rooms.find(r => r.id === d.b)!;
   const first = p.vertical ? a.y < b.y : a.x < b.x, [lo, hi] = p.vertical ? ['n', 's'] : ['w', 'e'];
-  const arrow = first ? lo : hi;
-  const r = result(c.level, c.s, d.id), { eq } = equationOf(c.level, d.id);
-  const L = eq.cells.filter(x => x.side === 'L'), R = eq.cells.filter(x => x.side === 'R');
-  return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px"><span class="arrow ${arrow}"></span>
-<div class="row">${cells(c, d.id, L)}<span class="fix">=</span>${cells(c, d.id, R)}</div><div class="note">${open ? (d.stays ? 'Open for good' : 'Open') : esc(note(r.L, r.R)) || (d.stays ? 'Solve once to open for good' : 'Closed')}</div></div>`;
+  const arrows = [first ? lo : hi, ...(d.twoWay ? [first ? hi : lo] : [])];
+  // A door carried over from an older save is open, but how it was solved isn't known.
+  const unknown = !!c.s.opened[d.id]?.every(t => !t);
+  const r = result(c.level, c.s, d.id);
+  return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
+${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : note(r.L, r.R) || (d.stays ? 'Solve once' : 'Closed'))}</div>`;
 }
 
 function room(c: Ctx, r: Room, near: Set<string>): string {
@@ -90,7 +116,7 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const cls = r.id === c.s.at ? 'here' : near.has(r.id) ? 'near' : 'far';
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
-${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
+${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
 ${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${c.level.id === 'hub' ? 'The way out' : 'Finish'}</button>` : ''}</div>`;
 }
 

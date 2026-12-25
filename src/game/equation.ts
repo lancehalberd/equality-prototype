@@ -26,22 +26,24 @@ export function parseEquation(text: string): Equation {
   return eq;
 }
 
+/** `full` means no blank spaces are left on that side. A side can have a value without being full. */
 export interface SideResult { full: boolean; value?: Value; text?: string; error?: string }
 export interface Result { L: SideResult; R: SideResult; solved: boolean }
 
+/** Blank spaces are skipped, so a shorter answer than the spaces allow is fine. */
 function readSide(eq: Equation, slots: readonly (Tile | null)[], side: Side): SideResult {
   const tiles: Tile[] = [];
+  let full = true;
   for (const c of eq.cells) {
     if (c.side !== side) continue;
     const t = 'fixed' in c ? c.fixed : slots[c.slot];
-    if (!t) return { full: false };
-    tiles.push(t);
+    if (t) tiles.push(t); else full = false;
   }
   try {
     const value = evaluate(tiles);
-    return { full: true, value, text: format(value) };
+    return { full, value, text: format(value) };
   } catch (e) {
-    if (e instanceof MathError) return { full: true, error: e.message };
+    if (e instanceof MathError) return { full, error: e.message };
     throw e;
   }
 }

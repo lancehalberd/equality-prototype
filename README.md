@@ -29,7 +29,16 @@ Equations are text, one token per space:
     [π] × 9 = π × _ ^ _        carved and held tiles can be mixed
 
 A door belongs to rooms `a` and `b`. Its equation is changed from room `a`.
-With `stays: true` it stays open for good once solved. Give a room `glass: true` to show what is
+With `stays: true` it opens for good once solved and returns the tiles. With `twoWay: true`
+it can be changed from both rooms; use that only where it matters, and `npm run solve`
+prints how long the level would be without it.
+
+A chest (`chests: [{ id, eq, tiles }]` in a room) does the job of a dead-end room behind a
+door: solving it gives its tiles and returns the ones used. `hidden: true` shows "?" instead
+of the contents.
+
+Players can leave spaces blank, so a door like `_ _ _ = 5` opens with just a 5. To force
+an operator, carve it: `_ + _ = 5`. Give a room `glass: true` to show what is
 inside before the player gets there. Set `surprise: true` on a level to hide its reward.
 
 The way back to the hub is on the left wall of the start room. If something is there,

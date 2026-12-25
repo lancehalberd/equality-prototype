@@ -1,7 +1,8 @@
 /** Progress, kept in this browser. Works without storage too; progress then lasts until the page closes. */
 import type { State } from '../game/rules.ts';
 
-export interface Save { where: string; done: string[]; states: Record<string, State> }
+/** `shapes` records what each level looked like when it was saved, so a redesigned level starts fresh. */
+export interface Save { shapes?: Record<string, string>; decimals?: boolean; where: string; done: string[]; states: Record<string, State> }
 const KEY = 'both-sides.v1';
 
 export function load(): Save {

@@ -1,8 +1,8 @@
 /**
  * The puzzle rules, as pure functions on plain data: no drawing and no input.
  *
- * Every tile move can be reversed by another, and doors that open for good only ever add
- * ways to go, so a level can never become unwinnable.
+ * Every tile move can be reversed by another, and things that open for good only ever
+ * add tiles and ways to go, so a level can never become unwinnable.
  */
 import type { Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
@@ -19,8 +19,8 @@ export interface State {
   slots: Record<string, (Tile | null)[]>;
   /** For an unbalanced vault, the one side that can be changed. null means balanced. */
   freeSide: Record<string, Side | null>;
-  /** Doors that have been opened for good. */
-  opened: string[];
+  /** Chests and doors opened for good, with the tiles that solved them. */
+  opened: Record<string, (Tile | null)[]>;
   /** Rooms the player has seen inside. They stay on the map after a door closes. */
   seen: string[];
 }
@@ -29,16 +29,18 @@ export type Outcome = { ok: true; state: State } | { ok: false; why: string };
 const no = (why: string): Outcome => ({ ok: false, why });
 
 export const vaultsOf = (level: Level) => level.rooms.flatMap(r => r.vaults ?? []);
+export const chestsOf = (level: Level) => level.rooms.flatMap(r => r.chests ?? []);
+export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level)].map(e => e.id);
 export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean } {
   const v = vaultsOf(level).find(x => x.id === id);
-  const e = v ?? level.doors.find(x => x.id === id);
+  const e = v ?? [...level.doors, ...chestsOf(level)].find(x => x.id === id);
   if (!e) throw new Error(`No equation "${id}" in ${level.id}`);
   return { eq: parseEquation(e.eq), vault: !!v };
 }
 
 export function newState(level: Level, extra: Tile[] = []): State {
-  const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: [], seen: [] };
-  for (const d of level.doors) s.slots[d.id] = [...parseEquation(d.eq).initial];
+  const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: {}, seen: [] };
+  for (const d of [...level.doors, ...chestsOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
     s.slots[v.id] = [...eq.initial];
@@ -50,12 +52,20 @@ export function newState(level: Level, extra: Tile[] = []): State {
 }
 
 export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!);
-export const isOpen = (level: Level, s: State, doorId: string) => s.opened.includes(doorId) || result(level, s, doorId).solved;
+export const isOpen = (level: Level, s: State, doorId: string) => doorId in s.opened || result(level, s, doorId).solved;
 
-/** Brings the lasting effects up to date after a change: doors opened for good, and rooms seen. */
+/** Brings the lasting effects up to date after a change: things opened for good, and rooms seen. */
 export function settle(level: Level, s: State): State {
-  const latched = level.doors.filter(d => d.stays && !s.opened.includes(d.id) && isOpen(level, s, d.id)).map(d => d.id);
-  if (latched.length) s = { ...s, opened: [...s.opened, ...latched] };
+  for (const e of [...level.doors.filter(d => d.stays), ...chestsOf(level)]) {
+    if (e.id in s.opened || !result(level, s, e.id).solved) continue;
+    const used = s.slots[e.id]!, inside = 'tiles' in e ? e.tiles : [];
+    s = {
+      ...s,
+      inventory: [...s.inventory, ...used.filter(t => t !== null), ...inside],
+      slots: { ...s.slots, [e.id]: used.map(() => null) },
+      opened: { ...s.opened, [e.id]: used },
+    };
+  }
   const seen = new Set([...s.seen, ...reachableRooms(level, s)]);
   return seen.size === s.seen.length ? s : { ...s, seen: [...seen] };
 }
@@ -76,16 +86,16 @@ export function pickUp(level: Level, s: State, roomId: string, index: number): O
 /** Why a space cannot be changed right now, or null when it can. */
 export function lockedReason(level: Level, s: State, id: string, slot: number): string | null {
   if (!standingRooms(level, id).includes(s.at)) return 'You can’t reach that from this side';
+  if (id in s.opened) return 'That is already open for good';
   const { eq, vault } = equationOf(level, id);
   const free = s.freeSide[id];
   if (vault && free && free !== eq.slotSides[slot]) return 'That side is locked until both sides are equal';
   return null;
 }
 
-function withSlot(level: Level, s: State, id: string, slot: number, tile: Tile | null, inventory: Tile[]): State {
+/** Writes new contents for an equation. `slot` is any space that changed, to know which side of a vault is in use. */
+function withRow(level: Level, s: State, id: string, row: (Tile | null)[], slot: number, inventory: Tile[]): State {
   const { eq, vault } = equationOf(level, id);
-  const row = [...s.slots[id]!];
-  row[slot] = tile;
   const next: State = { ...s, inventory, slots: { ...s.slots, [id]: row } };
   if (vault) next.freeSide = { ...s.freeSide, [id]: check(eq, row).solved ? null : eq.slotSides[slot]! };
   return settle(level, next);
@@ -98,7 +108,7 @@ export function place(level: Level, s: State, tile: Tile, id: string, slot: numb
   if (at < 0) return no('You don’t have that tile');
   const inv = s.inventory.toSpliced(at, 1), old = s.slots[id]![slot];
   if (old) inv.push(old);
-  return { ok: true, state: withSlot(level, s, id, slot, tile, inv) };
+  return { ok: true, state: withRow(level, s, id, s.slots[id]!.with(slot, tile), slot, inv) };
 }
 
 export function take(level: Level, s: State, id: string, slot: number): Outcome {
@@ -106,15 +116,18 @@ export function take(level: Level, s: State, id: string, slot: number): Outcome 
   if (!tile) return no('That space is empty');
   const why = lockedReason(level, s, id, slot);
   if (why) return no(why);
-  return { ok: true, state: withSlot(level, s, id, slot, null, [...s.inventory, tile]) };
+  return { ok: true, state: withRow(level, s, id, s.slots[id]!.with(slot, null), slot, [...s.inventory, tile]) };
 }
 
-/** Swaps the tiles in two spaces of the same equation. */
-export function exchange(level: Level, s: State, id: string, from: number, to: number): Outcome {
-  const a = s.slots[id]![from], b = s.slots[id]![to];
-  if (!a || !b) return no('That space is empty');
-  const out = take(level, s, id, from);
-  if (!out.ok) return out;
-  const moved = place(level, out.state, a, id, to);
-  return moved.ok ? place(level, moved.state, b, id, from) : moved;
+/**
+ * Moves a tile to another space of the same equation; a tile already there trades places with it.
+ * Done in one go, so the half-finished row in between never counts as an answer.
+ */
+export function shift(level: Level, s: State, id: string, from: number, to: number): Outcome {
+  const row = s.slots[id]!, tile = row[from], { eq, vault } = equationOf(level, id);
+  if (!tile) return no('That space is empty');
+  const why = lockedReason(level, s, id, from) ?? lockedReason(level, s, id, to);
+  if (why) return no(why);
+  if (vault && eq.slotSides[from] !== eq.slotSides[to]) return no('Only one side can be changed at a time');
+  return { ok: true, state: withRow(level, s, id, row.with(from, row[to]!).with(to, tile), to, s.inventory) };
 }

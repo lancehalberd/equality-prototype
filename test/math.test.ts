@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate } from '../src/math/expr.ts';
-import { equal, format, MathError } from '../src/math/value.ts';
+import { equal, format, formatDecimal, MathError } from '../src/math/value.ts';
 
 const v = (s: string) => evaluate(s.split(' '));
 const same = (a: string, b: string) => assert.ok(equal(v(a), v(b)), `${a} = ${b}`);
@@ -25,4 +25,8 @@ test('nonsense is refused', () => {
 });
 test('short text', () => {
   assert.equal(format(v('√ 72')), '6√2'); assert.equal(format(v('9 × π + e')), '9π + e'); assert.equal(format(v('1 ÷ 2')), '1/2'); assert.equal(format(v('e ^ 5')), 'e⁵');
+});
+test('decimals', () => {
+  const d = (s: string) => formatDecimal(v(s));
+  assert.deepEqual([d('12'), d('1 ÷ 2'), d('1 ÷ 3'), d('√ 8'), d('√ 8 × √2'), d('π × 3 ^ 2 − e'), d('2 − 5'), d('4 ^ 12')], ['12', '0.5', '≈ 0.333333', '≈ 2.82843', '4', '≈ 25.5561', '−3', '16777216']);
 });

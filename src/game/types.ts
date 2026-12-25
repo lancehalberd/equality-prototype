@@ -18,6 +18,8 @@ export interface Room {
   tiles?: Tile[];
   /** Two-sided equations that hold tiles. Only one side can be taken apart at a time. */
   vaults?: { id: string; eq: EquationText }[];
+  /** Locked boxes. Solving one gives its contents and returns the tiles used. */
+  chests?: Chest[];
   /** Entrances to other levels (used by the hub). */
   portals?: string[];
   /** Contents can be seen before the room is reached. */
@@ -26,13 +28,27 @@ export interface Room {
   goal?: boolean;
 }
 
+export interface Chest {
+  id: string;
+  eq: EquationText;
+  tiles: Tile[];
+  /** Show "?" in place of the contents until it is opened. */
+  hidden?: boolean;
+}
+
 export interface Door {
   id: string;
   /** The equation is changed from room a. */
   a: string; b: string;
   eq: EquationText;
-  /** Stays open for good once it has been solved, so its tiles can be used elsewhere. */
+  /** Opens for good once solved, and returns the tiles used. */
   stays?: boolean;
+  /**
+   * The equation can be changed from both rooms, so the player can shut the door behind them.
+   * Only worth using where the tiles that open it may be used up or changed on the far side.
+   * Otherwise it just adds steps: compare with `npm run solve`.
+   */
+  twoWay?: boolean;
 }
 
 export interface Level {

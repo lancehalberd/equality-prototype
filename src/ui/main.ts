@@ -2,8 +2,8 @@
 import type { Tile } from '../math/expr.ts';
 import type { Level } from '../game/types.ts';
 import { HUB, LEVELS, levelById } from '../game/levels.ts';
-import { exchange, isDone, lockedReason, isOpen, newState, pickUp, place, settle, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
-import { route, whereToStand } from '../game/access.ts';
+import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, say, tileHtml, trayHtml, type Selection } from './view.ts';
 import { load, store } from './save.ts';
 
@@ -36,7 +36,8 @@ function draw(note = '') {
   // Redrawing replaces every button, so put keyboard focus back on the same one.
   const f = document.activeElement as HTMLElement | null, d = f?.dataset ?? {};
   const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d || d.pick ? `#tray [data-tile="${d.tile}"]` : null;
-  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done });
+  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, decimals: !!save.decimals });
+  $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
   tray.innerHTML = trayHtml(state, sel);
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
   map.dataset.level = level.id;
@@ -70,7 +71,9 @@ function glide(pts: { x: number; y: number }[]) {
 
 /* ---------- moves ---------- */
 
-function keep() { save.where = level.id; save.states[level.id] = state; store(save); }
+/** Everything about a level that a saved game depends on. */
+const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests]), l.doors]);
+function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); save.where = level.id; save.states[level.id] = state; store(save); }
 
 /** Applies a list of rule moves as one step that Undo takes back together. */
 function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
@@ -82,12 +85,15 @@ function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
     if (o.state.at !== s.at) path.push(...route(level, s, o.state.at)!.slice(1));
     s = o.state;
   }
-  const before = state;
+  const before = state, won = Object.keys(s.opened).filter(id => !(id in before.opened));
   const shut = level.doors.some(d => isOpen(level, before, d.id) && !isOpen(level, s, d.id));
   const opened = level.doors.some(d => !isOpen(level, before, d.id) && isOpen(level, s, d.id));
   history.push(before); state = s;
   keep();
-  draw(shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : note);
+  const box = level.rooms.flatMap(r => r.chests ?? []).find(b => won.includes(b.id));
+  draw(box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
+    : won.length ? 'The door is open for good, and you have your tiles back.'
+    : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : note);
   if (path.length > 1) animateWalk(path); else stand();
   if (isDone(level, state) && !isDone(level, before)) finish();
   return true;
@@ -119,6 +125,7 @@ function put(tile: Tile, eq: string, slot: number) {
 }
 /** When filling space by space, the next empty one on the same side. */
 function spaceAfter(eq: string, slot: number): Selection {
+  if (eq in state.opened) return null;
   const { eq: e } = equationOf(level, eq), row = state.slots[eq]!;
   const next = row.findIndex((t, i) => !t && i > slot && e.slotSides[i] === e.slotSides[slot]);
   return next >= 0 ? { eq, slot: next } : null;
@@ -141,23 +148,40 @@ function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean 
   const [room, i] = key.split(':') as [string, string];
   return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
 }
-/** Drags a tile from one space to another. Dropped on a tile in the same equation, the two trade places. */
+/**
+ * Drags a tile from one space to another. Taking it can close a door, so when it can be
+ * taken from either side, use the side that still leads to where the tile is going.
+ */
 function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slot: number) {
-  const room = near(from);
-  if (!room) return;
-  if (from === eq && state.slots[eq]![slot]) act([go(room), s => exchange(level, s, eq, fromSlot, slot)]);
-  else act([go(room), s => take(level, s, from, fromSlot), deliver(tile, eq, slot)]);
+  const first = near(from);
+  if (!first) return;
+  if (from === eq) { act([go(first), s => shift(level, s, eq, fromSlot, slot)]); return; }
+  const plan = (room: string) => [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
+  const works = (room: string) => {
+    let s = state;
+    return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
+  };
+  act(plan([first, ...standingRooms(level, from)].find(works) ?? first));
 }
 
 /* ---------- levels ---------- */
 
-/** Saves from before doors could stay open: any such door the player had been through counts as opened. */
-const upgrade = (l: Level, s: State): State =>
-  s.opened ? s : settle(l, { ...s, opened: l.doors.filter(d => d.stays && s.seen.includes(d.b)).map(d => d.id) });
+/**
+ * A saved game of a level that has since been redesigned no longer fits it. Levels start again;
+ * the hub keeps every tile won and every way already opened.
+ */
+function saved(l: Level): State | undefined {
+  const old = save.states[l.id];
+  if (!old || save.shapes?.[l.id] === shapeOf(l)) return old;
+  if (l.id !== 'hub') return undefined;
+  const s = newState(l, save.done.map(id => levelById(id).reward!));
+  const been = l.doors.filter(d => d.stays && old.seen.includes(d.b)).map((d): [string, (Tile | null)[]] => [d.id, []]);
+  return settle(l, { ...s, opened: Object.fromEntries(been) });
+}
 
 function enter(id: string, fresh = false) {
   level = levelById(id);
-  const old = save.states[id] && upgrade(level, save.states[id]);
+  const old = saved(level);
   state = !fresh && old && (id === 'hub' || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; zoomed = false;
   keep(); draw(); fit(); stand();
@@ -178,8 +202,9 @@ function finish() {
   }
   const first = !save.done.includes(level.id), r = level.reward!;
   if (first) {
+    const hub = saved(HUB) ?? newState(HUB);
     save.done.push(level.id);
-    const hub = save.states.hub ?? newState(HUB);
+    save.shapes!.hub = shapeOf(HUB);
     save.states.hub = { ...hub, inventory: [...hub.inventory, r] };
     store(save);
   }
@@ -191,9 +216,12 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
 <li>Or drag: from your tiles, from the floor of a room, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
-<li>Most doors are open only while their equation is true. A door with a gold frame stays open once solved. The yellow arrow shows which side you must stand on to change a door.</li>
+<li>Most doors are open only while their equation is true. Yellow arrows show which side you can change a door from.</li>
+<li>Doors with a gold frame and chests only need solving once. You get your tiles straight back, and a chest gives you what’s inside.</li>
+<li>You don’t have to fill every space. A shorter answer counts.</li>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
 <li>Numbers next to each other don’t join up: 1 and 2 never make 12.</li>
+<li>Decimals, at the top, shows what each side is worth right now.</li>
 <li>√ applies to the next number, then ^, then × and ÷, then + and −. Everything is exact.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
@@ -302,6 +330,7 @@ function undo() { const s = history.pop(); if (s) { state = s; sel = null; keep(
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
 $('hint').onclick = () => { $('status').textContent = level.hint; };
+$('decimals').onclick = () => { save.decimals = !save.decimals; store(save); draw(); };
 $('zoom').onclick = () => {
   zoomed = !zoomed; fit();
   if (zoomed) player.scrollIntoView({ block: 'center', inline: 'center' });

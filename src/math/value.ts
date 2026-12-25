@@ -163,9 +163,16 @@ export function equal(a: Value, b: Value): boolean {
 
 const SUP: Record<string, string> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 
+/** The value as a decimal: whole numbers as they are, anything else to six digits. */
+export function formatDecimal(v: Value): string {
+  const short = Number(v.num.toPrecision(6)), r = asRational(v);
+  const exact = r ? r.d === 1n || (short * Number(r.d) === Number(r.n)) : false;
+  return `${exact ? '' : '≈ '}${r?.d === 1n ? r.n : short}`.replace('-', '−');
+}
+
 /** Short text for the player, such as "6√2" or "9π". Falls back to a decimal. */
 export function format(v: Value): string {
-  const decimal = `≈ ${Number(v.num.toPrecision(6))}`;
+  const decimal = formatDecimal(v);
   if (!v.terms) return decimal;
   if (v.terms.size === 0) return '0';
   let out = '';

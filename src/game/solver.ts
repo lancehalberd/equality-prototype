@@ -7,17 +7,17 @@ import type { Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { check, type Side } from './equation.ts';
 import { reachableRooms, standingRooms } from './access.ts';
-import { equationOf, newState, pickUp, settle, vaultsOf, type State } from './rules.ts';
+import { equationOf, equationIds, newState, pickUp, settle, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[] }
 
 const bag = (inv: Tile[]) => [...inv].sort().join(' ');
-const keyOf = (s: State) => `${s.at}|${bag(s.inventory)}|${s.picked.length}|${JSON.stringify(s.slots)}|${JSON.stringify(s.freeSide)}|${[...s.opened].sort()}`;
+const keyOf = (s: State) => `${s.at}|${bag(s.inventory)}|${s.picked.length}|${JSON.stringify(s.slots)}|${JSON.stringify(s.freeSide)}|${Object.keys(s.opened).sort()}`;
 
 export function solve(level: Level, limit = 200_000): Solution {
-  const ids = [...level.doors.map(d => d.id), ...vaultsOf(level).map(v => v.id)];
+  const ids = equationIds(level);
   const finishes = new Set<string>();
-  const fills = new Map<string, Tile[][]>();
+  const fills = new Map<string, (Tile | null)[][]>();
 
   // Tiles never hurt to hold, so always pick everything up.
   function gather(s: State): State {
@@ -28,15 +28,22 @@ export function solve(level: Level, limit = 200_000): Solution {
     }
     return { ...s, at: near[0]! };
   }
-  function ways(id: string, row: (Tile | null)[], open: number[], inv: Tile[]): Tile[][] {
+  function ways(id: string, row: (Tile | null)[], open: number[], inv: Tile[]): (Tile | null)[][] {
     const k = `${id}|${row.join(',')}|${open}|${bag(inv)}`;
     const hit = fills.get(k);
     if (hit) return hit;
-    const { eq } = equationOf(level, id), out: Tile[][] = [], cur = [...row];
+    const { eq } = equationOf(level, id), out: (Tile | null)[][] = [], cur = [...row], known = new Set<string>();
     const rec = (n: number, left: Tile[]) => {
-      if (n === open.length) { if (check(eq, cur).solved) out.push(cur.map(t => t!)); return; }
+      if (n === open.length) {
+        if (!open.some(i => cur[i]) || !check(eq, cur).solved) return;
+        // Spaces can be left over, so the same answer can sit in several positions. Keep one.
+        const text = eq.cells.map(c => ('fixed' in c ? c.fixed : cur[c.slot] ?? '')).filter(Boolean).join(' ');
+        if (!known.has(text)) { known.add(text); out.push([...cur]); }
+        return;
+      }
       for (const t of new Set(left)) { cur[open[n]!] = t; rec(n + 1, left.toSpliced(left.indexOf(t), 1)); }
       cur[open[n]!] = null;
+      rec(n + 1, left);
     };
     rec(0, inv);
     fills.set(k, out);
@@ -45,7 +52,7 @@ export function solve(level: Level, limit = 200_000): Solution {
   function next(s: State): [string, State][] {
     const out: [string, State][] = [];
     const near = reachableRooms(level, s);
-    for (const id of ids) for (const at of standingRooms(level, id)) {
+    for (const id of ids) if (!(id in s.opened)) for (const at of standingRooms(level, id)) {
       if (!near.has(at)) continue;
       const { eq, vault } = equationOf(level, id), row = s.slots[id]!;
       const balanced = check(eq, row).solved;
@@ -58,8 +65,8 @@ export function solve(level: Level, limit = 200_000): Solution {
           out.push([`empty ${id}${side ?? ''} (${held.join(' ')}) from ${at}`, { ...s, at, inventory: [...s.inventory, ...held], slots: { ...s.slots, [id]: empty }, freeSide: vault ? { ...s.freeSide, [id]: side } : s.freeSide }]);
         } else for (const full of ways(id, row, mine, s.inventory)) {
           const inv = [...s.inventory];
-          for (const i of mine) inv.splice(inv.indexOf(full[i]!), 1);
-          out.push([`fill ${id}: ${mine.map(i => full[i]).join(' ')} from ${at}`, { ...s, at, inventory: inv, slots: { ...s.slots, [id]: full }, freeSide: vault ? { ...s.freeSide, [id]: null } : s.freeSide }]);
+          for (const i of mine) if (full[i]) inv.splice(inv.indexOf(full[i]), 1);
+          out.push([`fill ${id}: ${mine.map(i => full[i] ?? '_').join(' ')} from ${at}`, { ...s, at, inventory: inv, slots: { ...s.slots, [id]: full }, freeSide: vault ? { ...s.freeSide, [id]: null } : s.freeSide }]);
         }
       }
     }

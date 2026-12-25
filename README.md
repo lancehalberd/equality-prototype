@@ -32,5 +32,8 @@ A door belongs to rooms `a` and `b`. Its equation can be changed from room `a`,
 or from both rooms with `panel: 'both'`. Give a room `glass: true` to show what is
 inside before the player gets there. Set `surprise: true` on a level to hide its reward.
 
+The way back to the hub is on the left wall of the start room. If something is there,
+set `entrance: 'right'` on the level.
+
 Run `npm run solve` after a change. It lists the shortest route, which is a quick
 way to spot shortcuts you did not intend.

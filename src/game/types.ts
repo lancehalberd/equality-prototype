@@ -41,6 +41,8 @@ export interface Level {
   intro: string;
   hint: string;
   start: string;
+  /** Which wall of the start room has the way back to the hub. Left unless something is in the way. */
+  entrance?: 'left' | 'right';
   rooms: Room[];
   doors: Door[];
   /** Tile the player wins for the hub. */

@@ -102,3 +102,13 @@ export function take(level: Level, s: State, id: string, slot: number): Outcome 
   if (why) return no(why);
   return { ok: true, state: withSlot(level, s, id, slot, null, [...s.inventory, tile]) };
 }
+
+/** Swaps the tiles in two spaces of the same equation. */
+export function exchange(level: Level, s: State, id: string, from: number, to: number): Outcome {
+  const a = s.slots[id]![from], b = s.slots[id]![to];
+  if (!a || !b) return no('That space is empty');
+  const out = take(level, s, id, from);
+  if (!out.ok) return out;
+  const moved = place(level, out.state, a, id, to);
+  return moved.ok ? place(level, moved.state, b, id, from) : moved;
+}

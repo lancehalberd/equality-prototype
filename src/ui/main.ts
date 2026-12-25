@@ -2,9 +2,9 @@
 import type { Tile } from '../math/expr.ts';
 import type { Level } from '../game/types.ts';
 import { HUB, LEVELS, levelById } from '../game/levels.ts';
-import { isDone, isOpen, newState, pickUp, place, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { exchange, isDone, lockedReason, isOpen, newState, pickUp, place, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
-import { doorSpot, mapHtml, PLAYER, say, tileHtml, trayHtml, type Selection } from './view.ts';
+import { doorSpot, mapHtml, PLAYER, porchSpot, say, tileHtml, trayHtml, type Selection } from './view.ts';
 import { load, store } from './save.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -18,14 +18,16 @@ let level: Level = HUB, state: State = newState(HUB), history: State[] = [], sel
 
 const PAD = 46;
 function fit() {
-  const w = Math.max(...level.rooms.map(r => r.x + r.w)) + PAD * 2, h = Math.max(...level.rooms.map(r => r.y + r.h)) + PAD * 2;
+  const porch = porchSpot(level), boxes = porch ? [...level.rooms, porch] : level.rooms;
+  const left = Math.min(...boxes.map(b => b.x)) - (porch ? 16 : PAD), right = Math.max(...boxes.map(b => b.x + b.w)) + PAD;
+  const w = right - left, h = Math.max(...level.rooms.map(r => r.y + r.h)) + PAD * 2;
   const st = getComputedStyle(view), pad = parseFloat(st.paddingLeft) * 2;
   const whole = Math.min((view.clientWidth - pad) / w, (view.clientHeight - pad) / h, 1.3);
   const k = zoomed ? Math.max(1, whole) : whole;
   $('zoom').hidden = whole >= 0.95;
   $('zoom').textContent = zoomed ? 'Whole map' : 'Zoom in';
   $('sizer').style.cssText = `width:${w * k}px;height:${h * k}px`;
-  board.style.transform = `scale(${k}) translate(${PAD}px,${PAD}px)`;
+  board.style.transform = `scale(${k}) translate(${-left}px,${PAD}px)`;
 }
 
 function draw(note = '') {
@@ -41,7 +43,6 @@ function draw(note = '') {
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
   $('title').textContent = level.id === 'hub' ? 'Both Sides' : level.title;
   $('intro').textContent = level.intro;
-  $('leave').hidden = level.id === 'hub';
   $('reset').hidden = level.id === 'hub';
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
@@ -59,6 +60,9 @@ function animateWalk(path: string[]) {
     const door = level.doors.find(d => (d.a === path[i - 1] && d.b === path[i]) || (d.b === path[i - 1] && d.a === path[i]))!;
     pts.push(doorSpot(level, door), spot(path[i]!));
   }
+  glide(pts);
+}
+function glide(pts: { x: number; y: number }[]) {
   stand();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   player.animate(pts.map(p => ({ left: `${p.x}px`, top: `${p.y}px` })), { duration: 260 * (pts.length - 1), easing: 'ease-in-out' });
@@ -92,6 +96,7 @@ const go = (room: string) => (s: State) => walk(level, s, room);
 
 function walkTo(room: string) {
   if (room !== state.at) act([go(room)]);
+  else if (isDone(level, state)) finish();
 }
 function pick(key: string): boolean {
   const [room, i] = key.split(':') as [string, string];
@@ -99,7 +104,7 @@ function pick(key: string): boolean {
 }
 /** Redraws with a new selection, keeping whatever the last move reported. */
 function select(next: Selection, note = '') { sel = next; draw($('status').textContent || note); }
-const HELD = 'Now click a blank space, or anywhere else to let go.';
+const HELD = 'Now click a blank space, or a placed tile to swap.';
 /** Walks to the equation if needed, or says why that is impossible. */
 function near(eq: string): string | null {
   const room = whereToStand(level, state, eq);
@@ -121,7 +126,7 @@ function spaceAfter(eq: string, slot: number): Selection {
 /** Takes a tile back. A click also selects it, ready to place somewhere else. */
 function lift(eq: string, slot: number, hold: boolean) {
   const room = near(eq), tile = state.slots[eq]![slot]!;
-  if (room && act([go(room), s => take(level, s, eq, slot)])) select(hold ? { tile } : null, hold ? HELD : '');
+  if (room && act([go(room), s => take(level, s, eq, slot)])) select(hold ? { tile, from: eq } : null, hold ? HELD : '');
 }
 
 /** Walks to an equation from wherever the moves before this one left the player, and places a tile. */
@@ -139,11 +144,15 @@ function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean 
 /**
  * Drags a tile from one space to another. Taking it can close a door, so when it can be
  * taken from either side, use the side that still leads to where the tile is going.
+ * Dropped on a tile in the same equation, the two trade places.
  */
 function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slot: number) {
+  const trade = from === eq && !!state.slots[eq]![slot];
   const first = near(from);
   if (!first) return;
-  const plan = (room: string) => [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
+  const plan = (room: string) => trade
+    ? [go(room), (s: State) => exchange(level, s, eq, fromSlot, slot)]
+    : [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
   const works = (room: string) => {
     let s = state;
     return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
@@ -159,6 +168,12 @@ function enter(id: string, fresh = false) {
   state = !fresh && old && (id === 'hub' || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; zoomed = false;
   keep(); draw(); fit(); stand();
+  const porch = porchSpot(level);
+  if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
+}
+function leave() {
+  if (route(level, state, level.start)) enter('hub');
+  else draw('A closed door is between you and the way out.');
 }
 
 function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open) dialog.showModal(); }
@@ -176,12 +191,12 @@ function finish() {
     store(save);
   }
   setTimeout(() => show(`<h2>Level complete</h2><p>${first ? `You won ${tileHtml(r, 'tabindex="-1"', say(r))} to use in the house.` : 'You already have the tile from this level.'}</p>
-<div class="acts"><button class="go" data-do="hub">Back to the house</button><button class="plain" data-do="again">Play again</button></div>`), 550);
+<div class="acts"><button class="go" data-do="hub">Back to the house</button></div>`), 550);
 }
 
 const RULES = `<h2>Rules</h2><ul>
-<li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back. Click anywhere else to let go.</li>
-<li>Or drag: from your tiles, from the floor of a room, or from one equation to another.</li>
+<li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
+<li>Or drag: from your tiles, from the floor of a room, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
 <li>A door is open only while its equation is true. The yellow arrows show which side you must stand on to change it.</li>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
@@ -193,7 +208,7 @@ const RULES = `<h2>Rules</h2><ul>
 /* ---------- input ---------- */
 
 function press(el: Element | null) {
-  const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-portal],[data-room],[data-id]');
+  const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-portal],[data-leave],[data-room],[data-id]');
   if (!t) return;
   const d = t.dataset;
   if ('inv' in d) {
@@ -212,24 +227,47 @@ function press(el: Element | null) {
   }
   else if (d.eq) {
     const slot = Number(d.slot);
-    // Always take a placed tile, even while holding one, so a row can be emptied click by click.
-    if (state.slots[d.eq]![slot]) lift(d.eq, slot, true);
-    else if (sel && 'tile' in sel) put(sel.tile, d.eq, slot);
+    // Holding a tile, a click on a placed one swaps them. The exception is a tile just taken from this
+    // same equation: the next click there takes another, so a row can be emptied click by click.
+    if (state.slots[d.eq]![slot]) {
+      if (sel && 'tile' in sel && sel.from !== d.eq) put(sel.tile, d.eq, slot); else lift(d.eq, slot, true);
+    } else if (sel && 'tile' in sel) put(sel.tile, d.eq, slot);
     else { sel = { eq: d.eq, slot }; draw(state.inventory.length ? 'Now click a tile to put there.' : 'You have no tiles to put there yet.'); }
   } else if (d.portal) {
     const id = d.portal, home = level.rooms.find(r => r.portals?.includes(id))!.id;
     if (state.at !== home && !act([go(home)])) return;
     enter(id);
-  } else if (d.room) walkTo(d.room);
+  } else if ('leave' in d) leave();
+  else if (d.room) walkTo(d.room);
 }
 
-let drag: { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElement | null } | null = null;
+let drag: { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
 let skipClick = false;
 document.addEventListener('pointerdown', e => {
   skipClick = false;
   const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile');
-  if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null };
+  if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null, over: null };
 });
+/**
+ * The space a drop would land in. A drop that just misses goes to the nearest space that can take
+ * it, within reach of a fingertip on touch screens and a little less with a mouse.
+ */
+function dropTarget(e: PointerEvent): HTMLElement | null {
+  const at = document.elementFromPoint(e.clientX, e.clientY), hit = at?.closest<HTMLElement>('#map [data-eq]');
+  if (hit) return hit;
+  if (!at?.closest('main')) return null;
+  let best: HTMLElement | null = null, least = e.pointerType === 'mouse' ? 22 : 48;
+  for (const el of map.querySelectorAll<HTMLElement>('[data-eq]')) {
+    const b = el.getBoundingClientRect(), eq = el.dataset.eq!;
+    // Near misses favour blank spaces a little over swapping a placed tile.
+    const far = Math.hypot(Math.max(b.left - e.clientX, 0, e.clientX - b.right), Math.max(b.top - e.clientY, 0, e.clientY - b.bottom)) + (el.dataset.tile ? 6 : 0);
+    if (far >= least) continue;
+    const room = whereToStand(level, state, eq);
+    if (!room || lockedReason(level, { ...state, at: room }, eq, Number(el.dataset.slot))) continue;
+    best = el; least = far;
+  }
+  return best;
+}
 document.addEventListener('pointermove', e => {
   if (!drag) return;
   if (!drag.ghost) {
@@ -240,13 +278,15 @@ document.addEventListener('pointermove', e => {
     document.body.append(drag.ghost);
   }
   drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
+  const over = dropTarget(e);
+  if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over; }
 });
 function drop(e: PointerEvent, cancelled: boolean) {
   const g = drag; drag = null;
   if (!g?.ghost) return;
-  g.ghost.remove(); skipClick = true; sel = null;
+  g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
   if (cancelled) return;
-  const at = document.elementFromPoint(e.clientX, e.clientY), to = at?.closest<HTMLElement>('[data-eq]')?.dataset;
+  const at = document.elementFromPoint(e.clientX, e.clientY), to = dropTarget(e)?.dataset;
   const { eq, slot, pick: loose } = g.from.dataset;
   if (loose) {
     if (to) carryLoose(loose, g.tile, to.eq!, Number(to.slot));
@@ -269,7 +309,6 @@ function undo() { const s = history.pop(); if (s) { state = s; sel = null; keep(
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
 $('hint').onclick = () => { $('status').textContent = level.hint; };
-$('leave').onclick = () => enter('hub');
 $('zoom').onclick = () => {
   zoomed = !zoomed; fit();
   if (zoomed) player.scrollIntoView({ block: 'center', inline: 'center' });
@@ -284,7 +323,6 @@ dialog.addEventListener('click', e => {
   dialog.close();
   if (id) enter(id);
   if (what === 'hub') enter('hub');
-  if (what === 'again') enter(level.id, true);
   if (what === 'wipe') { save.done = []; save.states = {}; enter('hub', true); }
 });
 document.addEventListener('keydown', e => {

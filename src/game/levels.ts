@@ -53,7 +53,7 @@ export const LEVELS: Level[] = [
     id: 'twelve', title: 'Another way to say twelve', reward: '^',
     intro: 'A vault doesn’t mind what you put back, as long as the two sides are equal. The room above has a glass wall, so you can plan ahead.',
     hint: 'You need the × from one side of the vault and the 4 from the other. What else makes 12?',
-    start: 'a',
+    start: 'a', entrance: 'right',
     rooms: [
       { id: 'a', x: 440, y: 234, w: 400, h: 200, tiles: ['8', '+', '4'], vaults: [{ id: 'v1', eq: '[2] [×] [6] = _ _ _' }] },
       { id: 'b', x: 440, y: 0, w: 400, h: 130, tiles: ['9', '3', '+'], glass: true },

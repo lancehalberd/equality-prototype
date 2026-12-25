@@ -6,7 +6,8 @@ import { equationOf, isOpen, lockedReason, result, type State } from '../game/ru
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { levelById, LEVELS } from '../game/levels.ts';
 
-export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
+/** `from` is the equation a held tile was just taken out of, if any. */
+export type Selection = { tile: Tile; from?: string } | { eq: string; slot: number } | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t);
@@ -90,12 +91,25 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
 ${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
-${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${c.level.id === 'hub' ? 'The way out' : 'Exit'}</button>` : ''}</div>`;
+${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${c.level.id === 'hub' ? 'The way out' : 'Finish'}</button>` : ''}</div>`;
+}
+
+/** The doorway back to the hub, on the outside wall of the start room, level with where the player stands. */
+export function porchSpot(level: Level): { x: number; y: number; w: number; h: number } | null {
+  if (level.id === 'hub') return null;
+  const r = level.rooms.find(x => x.id === level.start)!, w = 72, h = 92;
+  return { x: level.entrance === 'right' ? r.x + r.w : r.x - w, y: r.y + r.h - h, w, h };
+}
+function porch(level: Level): string {
+  const p = porchSpot(level);
+  if (!p) return '';
+  return `<button type="button" class="porch" data-leave aria-label="Leave, back to the house" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">
+<svg viewBox="0 0 60 64" aria-hidden="true"><path d="M2 64V30a28 28 0 0 1 56 0v34z" fill="#fffdf6"/><path d="M9 64V31a21 21 0 0 1 42 0v33z" fill="#43163f"/><path d="M17 38L30 26l13 12v17H17z" fill="#ffc933"/><path d="M12 40l18-17 18 17" fill="none" stroke="#fffdf6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="43" width="8" height="12" fill="#43163f"/></svg>Leave</button>`;
 }
 
 export function mapHtml(c: Ctx): string {
   const near = reachableRooms(c.level, c.s);
-  return c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
+  return porch(c.level) + c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
 }
 
 const order = (t: Tile) => ({ number: 0, constant: 1, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));

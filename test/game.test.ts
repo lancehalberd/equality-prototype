@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { LEVELS, hubWithRewards } from '../src/game/levels.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
-import { newState, pickUp, place, take, walk, vaultsOf, type Outcome, type State } from '../src/game/rules.ts';
+import { exchange, newState, pickUp, place, take, walk, vaultsOf, type Outcome, type State } from '../src/game/rules.ts';
 import type { Level } from '../src/game/types.ts';
 
 const all = [...LEVELS, hubWithRewards()];
@@ -40,6 +40,22 @@ test('only one side of a vault can be taken apart', () => {
   assert.equal(take(l, s, 'v1', 1).ok, false);
   s = ok(place(l, s, '12', 'v1', 0));
   assert.ok(take(l, s, 'v1', 1).ok);
+});
+
+test('two tiles in one equation can trade places, but not across a vault', () => {
+  const l = level('power');
+  let s = newState(l);
+  for (const i of [0, 1, 2]) s = ok(pickUp(l, s, 'a', i));
+  for (const [i, t] of ['2', '^', '3'].entries()) s = ok(place(l, s, t, 'd2', i));
+  assert.equal(walk(l, s, 'c').ok, false);
+  s = ok(exchange(l, s, 'd2', 0, 2));
+  assert.deepEqual([s.slots.d2, s.inventory], [['3', '^', '2'], []]);
+  assert.ok(walk(l, s, 'c').ok);
+  const v = level('vault');
+  let t = newState(v);
+  for (const i of [0, 1]) t = ok(pickUp(v, t, 'a', i));
+  t = ok(place(v, ok(place(v, t, '5', 'v1', 1)), '7', 'v1', 2));
+  assert.equal(exchange(v, t, 'v1', 0, 1).ok, false);
 });
 
 /** Every single move must have a single move that undoes it, so no level can be made unwinnable. */

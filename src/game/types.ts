@@ -28,10 +28,11 @@ export interface Room {
 
 export interface Door {
   id: string;
+  /** The equation is changed from room a. */
   a: string; b: string;
   eq: EquationText;
-  /** Which side the equation can be changed from: room a only (the default), or both rooms. */
-  panel?: 'a' | 'both';
+  /** Stays open for good once it has been solved, so its tiles can be used elsewhere. */
+  stays?: boolean;
 }
 
 export interface Level {

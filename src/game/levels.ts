@@ -18,9 +18,9 @@ export const LEVELS: Level[] = [
     ],
   },
   {
-    id: 'behind', title: 'Shut it behind you', reward: '+',
-    intro: 'Click a room to walk there. Arrows on a door show which side its equation can be changed from. With arrows on both sides, you can walk through and take the tiles with you.',
-    hint: 'From the middle room you can empty the first door, use its tiles on the next one, and put them back to get home.',
+    id: 'behind', title: 'Open for good', reward: '+',
+    intro: 'Click a room to walk there. A door with a gold frame stays open once you solve it, even after you take its tiles back. Other doors close again.',
+    hint: 'The first door only needs its tiles once. Take them all back before you go looking for the 3.',
     start: 'a',
     rooms: [
       { id: 'a', x: 0, y: 234, w: 260, h: 180, tiles: ['2', '6', '×'] },
@@ -29,7 +29,7 @@ export const LEVELS: Level[] = [
       { id: 'x', x: 0, y: 0, w: 260, h: 130, goal: true },
     ],
     doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 12', panel: 'both' },
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 12', stays: true },
       { id: 'd2', a: 'b', b: 'c', eq: '_ _ _ = 8' },
       { id: 'd3', a: 'a', b: 'x', eq: '_ _ _ = 18' },
     ],
@@ -144,8 +144,8 @@ export const HUB: Level = {
   ],
   doors: [
     { id: 'h1', a: 'atrium', b: 'gallery', eq: '_ _ _ = 12' },
-    { id: 'h2', a: 'atrium', b: 'rotunda', eq: '_ _ _ = 16', panel: 'both' },
-    { id: 'h3', a: 'rotunda', b: 'tower', eq: '_ × √2 × _ = 6', panel: 'both' },
+    { id: 'h2', a: 'atrium', b: 'rotunda', eq: '_ _ _ = 16', stays: true },
+    { id: 'h3', a: 'rotunda', b: 'tower', eq: '_ × √2 × _ = 6', stays: true },
     { id: 'h4', a: 'atrium', b: 'garden', eq: '_ _ _ _ _ _ _ = 9 × π + e' },
   ],
 };

@@ -1,7 +1,8 @@
 /**
  * The puzzle rules, as pure functions on plain data: no drawing and no input.
  *
- * Every move can be reversed by another move, so a level can never become unwinnable.
+ * Every tile move can be reversed by another, and doors that open for good only ever add
+ * ways to go, so a level can never become unwinnable.
  */
 import type { Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
@@ -18,6 +19,8 @@ export interface State {
   slots: Record<string, (Tile | null)[]>;
   /** For an unbalanced vault, the one side that can be changed. null means balanced. */
   freeSide: Record<string, Side | null>;
+  /** Doors that have been opened for good. */
+  opened: string[];
   /** Rooms the player has seen inside. They stay on the map after a door closes. */
   seen: string[];
 }
@@ -34,7 +37,7 @@ export function equationOf(level: Level, id: string): { eq: Equation; vault: boo
 }
 
 export function newState(level: Level, extra: Tile[] = []): State {
-  const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, seen: [] };
+  const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: [], seen: [] };
   for (const d of level.doors) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
@@ -43,13 +46,16 @@ export function newState(level: Level, extra: Tile[] = []): State {
     const emptyAt = eq.initial.findIndex(t => t === null);
     s.freeSide[v.id] = emptyAt < 0 ? null : eq.slotSides[emptyAt]!;
   }
-  return look(level, s);
+  return settle(level, s);
 }
 
 export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!);
-export const isOpen = (level: Level, s: State, doorId: string) => result(level, s, doorId).solved;
+export const isOpen = (level: Level, s: State, doorId: string) => s.opened.includes(doorId) || result(level, s, doorId).solved;
 
-function look(level: Level, s: State): State {
+/** Brings the lasting effects up to date after a change: doors opened for good, and rooms seen. */
+export function settle(level: Level, s: State): State {
+  const latched = level.doors.filter(d => d.stays && !s.opened.includes(d.id) && isOpen(level, s, d.id)).map(d => d.id);
+  if (latched.length) s = { ...s, opened: [...s.opened, ...latched] };
   const seen = new Set([...s.seen, ...reachableRooms(level, s)]);
   return seen.size === s.seen.length ? s : { ...s, seen: [...seen] };
 }
@@ -82,7 +88,7 @@ function withSlot(level: Level, s: State, id: string, slot: number, tile: Tile |
   row[slot] = tile;
   const next: State = { ...s, inventory, slots: { ...s.slots, [id]: row } };
   if (vault) next.freeSide = { ...s.freeSide, [id]: check(eq, row).solved ? null : eq.slotSides[slot]! };
-  return look(level, next);
+  return settle(level, next);
 }
 
 export function place(level: Level, s: State, tile: Tile, id: string, slot: number): Outcome {

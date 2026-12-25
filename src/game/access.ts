@@ -27,7 +27,7 @@ export const reachableRooms = (level: Level, s: State): Set<string> =>
 /** Rooms from which an equation can be changed. */
 export function standingRooms(level: Level, id: string): string[] {
   const d = level.doors.find(x => x.id === id);
-  if (d) return d.panel === 'both' ? [d.a, d.b] : [d.a];
+  if (d) return [d.a];
   return level.rooms.filter(r => r.vaults?.some(v => v.id === id)).map(r => r.id);
 }
 

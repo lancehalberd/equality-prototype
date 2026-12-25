@@ -53,6 +53,7 @@ display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-cont
 .way.open{background:var(--floor)}
 .plaque{position:absolute;transform:translate(-50%,-50%);padding:9px 14px 3px;border-radius:9px;background:var(--plum);box-shadow:0 0 0 3px #8a4a80,0 5px 0 3px #0b1548;text-align:center;white-space:nowrap}
 .plaque.open{background:var(--open);box-shadow:0 0 0 3px #5fd0ae,0 5px 0 3px #0b1548}
+.plaque.stays{box-shadow:0 0 0 3px var(--plum),0 0 0 7px var(--saffron),0 8px 0 7px #0b1548}.plaque.stays.open{box-shadow:0 0 0 3px var(--open),0 0 0 7px var(--saffron),0 8px 0 7px #0b1548}
 .plaque.unseen{padding:12px 18px;color:#d9b9d4;font:700 22px Literata,serif}
 .row{display:flex;gap:5px;align-items:center;justify-content:center}
 .fix{min-width:20px;text-align:center;font:700 23px/1 Literata,Georgia,serif;color:var(--pale)}

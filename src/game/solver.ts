@@ -7,12 +7,12 @@ import type { Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { check, type Side } from './equation.ts';
 import { reachableRooms, standingRooms } from './access.ts';
-import { equationOf, newState, pickUp, vaultsOf, type State } from './rules.ts';
+import { equationOf, newState, pickUp, settle, vaultsOf, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[] }
 
 const bag = (inv: Tile[]) => [...inv].sort().join(' ');
-const keyOf = (s: State) => `${s.at}|${bag(s.inventory)}|${s.picked.length}|${JSON.stringify(s.slots)}|${JSON.stringify(s.freeSide)}`;
+const keyOf = (s: State) => `${s.at}|${bag(s.inventory)}|${s.picked.length}|${JSON.stringify(s.slots)}|${JSON.stringify(s.freeSide)}|${[...s.opened].sort()}`;
 
 export function solve(level: Level, limit = 200_000): Solution {
   const ids = [...level.doors.map(d => d.id), ...vaultsOf(level).map(v => v.id)];
@@ -21,6 +21,7 @@ export function solve(level: Level, limit = 200_000): Solution {
 
   // Tiles never hurt to hold, so always pick everything up.
   function gather(s: State): State {
+    s = settle(level, s);
     const near = [...reachableRooms(level, s)];
     for (const r of level.rooms) if (near.includes(r.id)) {
       r.tiles?.forEach((_, i) => { const o = pickUp(level, { ...s, at: r.id }, r.id, i); if (o.ok) s = o.state; });

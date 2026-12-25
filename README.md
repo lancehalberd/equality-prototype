@@ -28,8 +28,8 @@ Equations are text, one token per space:
     [12] = _ + _               a vault that starts out holding a 12
     [π] × 9 = π × _ ^ _        carved and held tiles can be mixed
 
-A door belongs to rooms `a` and `b`. Its equation can be changed from room `a`,
-or from both rooms with `panel: 'both'`. Give a room `glass: true` to show what is
+A door belongs to rooms `a` and `b`. Its equation is changed from room `a`.
+With `stays: true` it stays open for good once solved. Give a room `glass: true` to show what is
 inside before the player gets there. Set `surprise: true` on a level to hide its reward.
 
 The way back to the hub is on the left wall of the start room. If something is there,

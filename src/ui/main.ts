@@ -2,8 +2,8 @@
 import type { Tile } from '../math/expr.ts';
 import type { Level } from '../game/types.ts';
 import { HUB, LEVELS, levelById } from '../game/levels.ts';
-import { exchange, isDone, lockedReason, isOpen, newState, pickUp, place, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
-import { route, standingRooms, whereToStand } from '../game/access.ts';
+import { exchange, isDone, lockedReason, isOpen, newState, pickUp, place, settle, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { route, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, say, tileHtml, trayHtml, type Selection } from './view.ts';
 import { load, store } from './save.ts';
 
@@ -141,30 +141,23 @@ function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean 
   const [room, i] = key.split(':') as [string, string];
   return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
 }
-/**
- * Drags a tile from one space to another. Taking it can close a door, so when it can be
- * taken from either side, use the side that still leads to where the tile is going.
- * Dropped on a tile in the same equation, the two trade places.
- */
+/** Drags a tile from one space to another. Dropped on a tile in the same equation, the two trade places. */
 function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slot: number) {
-  const trade = from === eq && !!state.slots[eq]![slot];
-  const first = near(from);
-  if (!first) return;
-  const plan = (room: string) => trade
-    ? [go(room), (s: State) => exchange(level, s, eq, fromSlot, slot)]
-    : [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
-  const works = (room: string) => {
-    let s = state;
-    return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
-  };
-  act(plan([first, ...standingRooms(level, from)].find(works) ?? first));
+  const room = near(from);
+  if (!room) return;
+  if (from === eq && state.slots[eq]![slot]) act([go(room), s => exchange(level, s, eq, fromSlot, slot)]);
+  else act([go(room), s => take(level, s, from, fromSlot), deliver(tile, eq, slot)]);
 }
 
 /* ---------- levels ---------- */
 
+/** Saves from before doors could stay open: any such door the player had been through counts as opened. */
+const upgrade = (l: Level, s: State): State =>
+  s.opened ? s : settle(l, { ...s, opened: l.doors.filter(d => d.stays && s.seen.includes(d.b)).map(d => d.id) });
+
 function enter(id: string, fresh = false) {
   level = levelById(id);
-  const old = save.states[id];
+  const old = save.states[id] && upgrade(level, save.states[id]);
   state = !fresh && old && (id === 'hub' || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; zoomed = false;
   keep(); draw(); fit(); stand();
@@ -172,15 +165,15 @@ function enter(id: string, fresh = false) {
   if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
 }
 function leave() {
-  if (route(level, state, level.start)) enter('hub');
-  else draw('A closed door is between you and the way out.');
+  if (!route(level, state, level.start)) return draw('A closed door is between you and the way out.');
+  show('<h2>Leave this level?</h2><p>Your progress here is saved. Come back through the same archway to carry on.</p><div class="acts"><button class="go" data-do="close">Stay</button><button class="plain" data-do="hub">Leave</button></div>');
 }
 
 function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open) dialog.showModal(); }
 
 function finish() {
   if (level.id === 'hub') {
-    show('<h2>You’re out</h2><p>That was every rule in the prototype, and the last door made you take back tiles from all over the house. A bigger house would carry on from here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
+    show('<h2>You’re out</h2><p>That was every rule in the prototype. A bigger house would carry on from here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
     return;
   }
   const first = !save.done.includes(level.id), r = level.reward!;
@@ -198,7 +191,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
 <li>Or drag: from your tiles, from the floor of a room, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
-<li>A door is open only while its equation is true. The yellow arrows show which side you must stand on to change it.</li>
+<li>Most doors are open only while their equation is true. A door with a gold frame stays open once solved. The yellow arrow shows which side you must stand on to change a door.</li>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
 <li>Numbers next to each other don’t join up: 1 and 2 never make 12.</li>
 <li>√ applies to the next number, then ^, then × and ÷, then + and −. Everything is exact.</li>

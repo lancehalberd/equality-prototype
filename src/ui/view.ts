@@ -76,11 +76,11 @@ function door(c: Ctx, d: Door): string {
   if (!seen) return `${way}<div class="plaque unseen" style="left:${p.x}px;top:${p.y}px">?</div>`;
   const a = c.level.rooms.find(r => r.id === d.a)!, b = c.level.rooms.find(r => r.id === d.b)!;
   const first = p.vertical ? a.y < b.y : a.x < b.x, [lo, hi] = p.vertical ? ['n', 's'] : ['w', 'e'];
-  const arrows = [first ? lo : hi, ...(d.panel === 'both' ? [first ? hi : lo] : [])];
+  const arrow = first ? lo : hi;
   const r = result(c.level, c.s, d.id), { eq } = equationOf(c.level, d.id);
   const L = eq.cells.filter(x => x.side === 'L'), R = eq.cells.filter(x => x.side === 'R');
-  return `${way}<div class="plaque ${open ? 'open' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
-<div class="row">${cells(c, d.id, L)}<span class="fix">=</span>${cells(c, d.id, R)}</div><div class="note">${open ? 'Open' : esc(note(r.L, r.R)) || 'Closed'}</div></div>`;
+  return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px"><span class="arrow ${arrow}"></span>
+<div class="row">${cells(c, d.id, L)}<span class="fix">=</span>${cells(c, d.id, R)}</div><div class="note">${open ? (d.stays ? 'Open for good' : 'Open') : esc(note(r.L, r.R)) || (d.stays ? 'Solve once to open for good' : 'Closed')}</div></div>`;
 }
 
 function room(c: Ctx, r: Room, near: Set<string>): string {

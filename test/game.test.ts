@@ -20,14 +20,14 @@ test('taking a tile from a door closes it, and one-sided doors only work from th
   assert.equal(take(l, ok(walk(l, s, 'b')), 'd1', 0).ok, false);
   assert.equal(walk(l, ok(take(l, s, 'd1', 0)), 'b').ok, false);
 });
-test('a door with two panels can be closed behind the player', () => {
+test('a door that stays open keeps the way clear after its tiles are taken', () => {
   const l = level('behind');
   let s = newState(l);
   for (const i of [0, 1, 2]) s = ok(pickUp(l, s, 'a', i));
   for (const [i, t] of ['2', '×', '6'].entries()) s = ok(place(l, s, t, 'd1', i));
-  s = ok(take(l, ok(walk(l, s, 'b')), 'd1', 0));
-  assert.deepEqual([...reachableRooms(l, s)], ['b']);
-  assert.ok(walk(l, ok(place(l, s, '2', 'd1', 0)), 'a').ok);
+  for (const i of [0, 1, 2]) s = ok(take(l, s, 'd1', i));
+  assert.equal(s.inventory.length, 3);
+  assert.ok(walk(l, ok(walk(l, s, 'b')), 'a').ok);
 });
 test('only one side of a vault can be taken apart', () => {
   const l = level('vault');
@@ -58,7 +58,7 @@ test('two tiles in one equation can trade places, but not across a vault', () =>
   assert.equal(exchange(v, t, 'v1', 0, 1).ok, false);
 });
 
-/** Every single move must have a single move that undoes it, so no level can be made unwinnable. */
+/** Every tile move must have a single move that undoes it. Doors opened for good are not undone, but only help. */
 function placements(l: Level, s: State): { next: State; back: (n: State) => Outcome }[] {
   const out: { next: State; back: (n: State) => Outcome }[] = [];
   for (const id of [...l.doors.map(d => d.id), ...vaultsOf(l).map(v => v.id)]) s.slots[id]!.forEach((held, i) => {

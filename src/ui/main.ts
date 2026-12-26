@@ -369,6 +369,8 @@ function drop(e: PointerEvent, cancelled: boolean) {
   letGo = null;
 }
 document.documentElement.addEventListener('pointerleave', () => { mouse = null; preview(); });
+// The browser's own drag and drop would cancel ours.
+document.addEventListener('dragstart', e => e.preventDefault());
 document.addEventListener('pointerup', e => drop(e, false));
 document.addEventListener('pointercancel', e => drop(e, true));
 for (const box of [map, tray]) box.addEventListener('click', e => { if (skipClick) { skipClick = false; return; } press(e.target as Element); });

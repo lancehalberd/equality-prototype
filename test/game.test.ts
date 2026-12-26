@@ -139,6 +139,9 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
     for (const c of l.rooms.flatMap(r => r.chests ?? [])) if (c.riddle) assert.deepEqual(c.tiles, ['★'], l.id);
     const out = l.doors.find(d => l.rooms.some(r => r.goal && (r.id === d.a || r.id === d.b)))!;
     assert.ok(out.stays && out.eq.includes(':') && (out.a === l.start || out.b === l.start), l.id);
+    // Easier than any chest: every picture on it has its value carved beside it, with nothing to work out.
+    const given = l.rooms.find(r => r.id === l.start)!.clues!.map(c => c.split(' = ')[0]!);
+    for (const t of out.eq.split(' ')) if (t.includes(':')) assert.ok(given.includes(t), `${l.id}: ${t}`);
   }
   // Pictures stay out of every other level, so nobody has to solve one.
   for (const l of all) if (!hasRiddles(l)) assert.ok(!JSON.stringify([l.rooms, l.doors.map(d => d.eq)]).match(/[a-z\d]:\d/), l.id);

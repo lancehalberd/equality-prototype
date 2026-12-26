@@ -6,7 +6,7 @@
  *   Floor 2: adds × and brackets. Vaults.
  *   Floor 3: adds ÷ and inequalities. Forges.
  *
- * Every floor has one riddle level, and a test checks how many levels can be skipped.
+ * Every floor has one riddle level, in a bonus room off the first room, and a test checks how many levels can be skipped.
  */
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
@@ -71,12 +71,14 @@ const FIRST_HUB: LevelPlan = {
   start: 'hall',
   rooms: [
     { id: 'hall', name: 'Hall', cell: [0, 1], tiles: ['6', '8', '−'], portals: ['t1-lamp', 't1-chest'], starChests: [{ id: 'k1', stars: 2, tiles: ['3'] }] },
-    { id: 'garden', name: 'Garden', cell: [1, 1], tiles: ['8', '+', '+'], portals: ['t1-shut', 't1-legs'], starChests: [{ id: 'k2', stars: 2, tiles: ['7'] }, { id: 'k3', stars: 1, tiles: ['1'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t1-legs'], bonus: true, glass: true },
+    { id: 'garden', name: 'Garden', cell: [1, 1], tiles: ['8', '+', '+'], portals: ['t1-shut'], starChests: [{ id: 'k2', stars: 2, tiles: ['7'] }, { id: 'k3', stars: 1, tiles: ['1'] }] },
     { id: 'stairs', cell: [1, 0], goal: true },
   ],
   doors: [
     { id: 'h1', a: 'hall', b: 'garden', eq: '_ _ _ = 2' },
     { id: 'h2', a: 'garden', b: 'stairs', eq: '_ _ _ _ _ = 22', stays: true },
+    { id: 'h3', a: 'hall', b: 'riddle', eq: '_ _ _ _ _ _ _ = 20', stays: true },
   ],
 };
 
@@ -124,12 +126,14 @@ const SECOND_HUB: LevelPlan = {
   start: 'court',
   rooms: [
     { id: 'court', name: 'Court', cell: [0, 1], tiles: ['2', '3', '×'], portals: ['t2-lamp', 't2-brackets', 't2-borrow'], starChests: [{ id: 'k1', stars: 2, tiles: ['8'] }, { id: 'k2', stars: 1, tiles: ['+'] }] },
-    { id: 'kiln', name: 'Kiln', cell: [1, 1], tiles: ['−'], portals: ['t2-refill', 't2-full', 't2-sides'], vaults: [{ id: 'v1', eq: '[12] [−] [6] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 3, tiles: ['6'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t2-sides'], bonus: true, glass: true },
+    { id: 'kiln', name: 'Kiln', cell: [1, 1], tiles: ['−'], portals: ['t2-refill', 't2-full'], vaults: [{ id: 'v1', eq: '[12] [−] [6] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 3, tiles: ['6'] }] },
     { id: 'stairs', cell: [1, 0], goal: true },
   ],
   doors: [
     { id: 'h1', a: 'court', b: 'kiln', eq: '_ _ _ = 5' },
     { id: 'h2', a: 'kiln', b: 'stairs', eq: '_ _ _ _ _ = 46', stays: true },
+    { id: 'h3', a: 'court', b: 'riddle', eq: '', stars: 8, stays: true },
   ],
 };
 
@@ -182,7 +186,8 @@ const THIRD_HUB: LevelPlan = {
   start: 'deck',
   rooms: [
     { id: 'deck', name: 'Deck', cell: [0, 1], tiles: ['8', '8', '×'], portals: ['t3-share', 't3-between', 't3-shut'], starChests: [{ id: 'k1', stars: 2, tiles: ['2'] }, { id: 'k2', stars: 1, tiles: ['÷'] }] },
-    { id: 'study', name: 'Study', cell: [1, 1], tiles: ['9'], portals: ['t3-forge', 't3-spend', 't3-slices'], vaults: [{ id: 'v1', eq: '[2] [+] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['−'] }, { id: 'k6', stars: 3, tiles: ['1'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['t3-slices'], bonus: true, glass: true },
+    { id: 'study', name: 'Study', cell: [1, 1], tiles: ['9'], portals: ['t3-forge', 't3-spend'], vaults: [{ id: 'v1', eq: '[2] [+] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['−'] }, { id: 'k6', stars: 3, tiles: ['1'] }] },
     { id: 'loft', name: 'Loft', cell: [1, 0], tiles: ['÷'], portals: ['t3-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['4'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
@@ -190,6 +195,7 @@ const THIRD_HUB: LevelPlan = {
     { id: 'h1', a: 'deck', b: 'study', eq: '_ _ _ = 1' },
     { id: 'h2', a: 'study', b: 'loft', eq: '0 < _ _ _ < 1' },
     { id: 'h3', a: 'loft', b: 'stairs', eq: '_ _ _ _ _ = 74', stays: true },
+    { id: 'h4', a: 'deck', b: 'riddle', eq: '_ _ _ _ _ _ _ = 69', stays: true },
   ],
 };
 

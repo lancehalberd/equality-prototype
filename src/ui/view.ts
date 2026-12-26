@@ -2,11 +2,11 @@
 import { STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
 import type { Chest, Door, Level, Room, StarChest } from '../game/types.ts';
 import { pictureHtml, pictureName } from './pictures.ts';
-import { givesStars, mostStars, starsNow } from '../game/stars.ts';
+import { givesStars, hasRiddles, mostStars, starsNow } from '../game/stars.ts';
 import { format, formatDecimal } from '../math/value.ts';
 import { doorSize, floorSpot, slotSize, spotsIn, stacks } from '../game/layout.ts';
 import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
-import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, type State } from '../game/rules.ts';
+import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, starsWon, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
 
@@ -53,9 +53,9 @@ function arch(id: string, done: boolean, got: number): string {
   const l = levelById(id), n = floorOf(id).levels.indexOf(l) + 1;
   if (givesStars(l)) {
     const of = mostStars(l), w = 17, all = got >= of;
-    return `<button type="button" class="arch" data-portal="${id}" aria-label="Level ${n}, ${esc(l.title)}. ${got} of ${of} stars">
+    return `<button type="button" class="arch" data-portal="${id}" aria-label="${hasRiddles(l) ? 'Bonus riddle' : `Level ${n}`}, ${esc(l.title)}. ${got} of ${of} stars">
 <svg viewBox="0 0 92 96"><path d="M4 94V46a42 42 0 0 1 84 0v48z" fill="${all ? '#5fd0ae' : '#fffdf6'}"/><path d="M13 94V47a33 33 0 0 1 66 0v47z" fill="#1a2a78"/><path d="M13 94l14-14h38l14 14z" fill="#4a62c9"/>
-<text x="46" y="45" text-anchor="middle" font-family="Literata,serif" font-weight="700" font-size="24" fill="#fff">${n}</text>
+<text x="46" y="45" text-anchor="middle" font-family="Literata,serif" font-weight="700" font-size="24" fill="#fff">${hasRiddles(l) ? '?' : n}</text>
 ${Array.from({ length: of }, (_, i) => `<path transform="translate(${46 - of * w / 2 + i * w} 54) scale(.7)" d="${STAR_PATH}" fill="${i < got ? '#ffc933' : 'none'}" stroke="${i < got ? '#ffc933' : '#9db0f5'}" stroke-width="2"/>`).join('')}</svg>
 <span class="t">${esc(l.title)}${all ? '\u00a0✓' : ''}</span></button>`;
   }
@@ -181,6 +181,11 @@ function door(c: Ctx, d: Door): string {
   const way = `<div class="way ${open ? 'open' : ''}" style="left:${p.way[0]}px;top:${p.way[1]}px;width:${p.way[2]}px;height:${p.way[3]}px"></div>`;
   const seen = [d.a, d.b].some(id => c.s.seen.includes(id) || c.level.rooms.find(r => r.id === id)!.glass);
   if (!seen) return `${way}<div class="plaque unseen" style="left:${p.x}px;top:${p.y}px">?</div>`;
+  if (d.stars) {
+    const won = Math.min(starsWon(c.level, c.s), d.stars);
+    return `${way}<button type="button" class="plaque stays starry ${open ? 'open' : ''}" data-id="${d.id}" data-stars style="left:${p.x}px;top:${p.y}px;width:${doorSize(d, slotSize(c.level.rooms), !p.vertical)[0]}px" aria-label="Door that opens at ${d.stars} stars, ${open ? 'open' : `${won} won so far`}">
+<span class="row">${starRow(open ? 1 : 0, 1)}<span class="fix">${d.stars}</span></span><span class="note">${open ? 'Open for good' : `${won} of ${d.stars} won`}</span></button>`;
+  }
   const a = c.level.rooms.find(r => r.id === d.a)!, b = c.level.rooms.find(r => r.id === d.b)!;
   const first = p.vertical ? a.y < b.y : a.x < b.x, [lo, hi] = p.vertical ? ['n', 's'] : ['w', 'e'];
   const arrows = [first ? lo : hi, ...(d.twoWay ? [first ? hi : lo] : [])];
@@ -206,7 +211,7 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
     const p = floorSpot(r, i);
     return `<span class="tile ${tileKind(t)} ${fit(t)} lying" style="left:${p.x - r.x}px;top:${p.y - r.y}px" role="img" aria-label="${say(t)}, on the floor">${face(t)}</span>`;
   }).join('');
-  return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}${tiles}
+  return `<div class="room ${cls} ${r.bonus ? 'bonus' : ''}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}${tiles}
 ${r.clues ? at('clues', `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>`) : ''}
 ${each(r.chests, b => b.id, b => chest(c, b))}${each(r.vaults, v => v.id, v => vault(c, v.id))}${each(r.lamps, v => v.id, v => lamp(c, v.id))}${each(r.forges, v => v.id, v => forge(c, v.id))}
 ${each(r.portals, p => p, p => arch(p, c.done.includes(p), c.stars[p] ?? 0))}${each(r.starChests, b => b.id, b => starChest(c, b))}

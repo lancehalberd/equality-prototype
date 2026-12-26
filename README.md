@@ -104,7 +104,9 @@ floor get a floor switcher, and stairs down in place of the way out of the start
 
 Primary Tower keeps to these rules, and tests check them: each floor adds operators to the one below, has
 one riddle level, and can be finished without that riddle and any other level (any other two above floor 1).
-A level has at most one chest with a star in it. Use other chests freely, and before adding a room that
+The riddle has a room to itself off the first room, marked `bonus: true` for a look of its own, behind a door with more
+spaces than any other or one that opens at a number of stars: `eq: '', stars: 8, stays: true`. That counts every star won
+on the floor, spent or not, and uses none up. A level has at most one chest with a star in it. Use other chests freely, and before adding a room that
 would only act as one.
 
 ## Finding puzzles

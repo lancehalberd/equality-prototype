@@ -28,6 +28,7 @@ export function equationSize(text: string, slot: number, stacked: boolean): Box 
   return stacked ? [Math.max(...rows.map(r => r[0])), rows.reduce((h, r) => h + r[1], 0) + 5 * (rows.length - 1)] : [rows.reduce((w, r) => w + r[0], 0), slot];
 }
 export const doorSize = (d: Door, slot: number, stacked: boolean): Box => {
+  if (d.stars) return [128, slot + 31];
   const [w, h] = equationSize(d.eq, slot, stacked);
   return [Math.max(stacked ? 96 : 110, w + (d.stays ? 38 : 30)), h + 31];
 };

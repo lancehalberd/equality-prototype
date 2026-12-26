@@ -193,6 +193,25 @@ TOWER.floors.forEach((f, i) => test(`floor ${i + 1} can be finished without its 
   for (const a of rest) for (const b of i ? rest : [a]) assert.ok(solve(hubWithStars(f, [...riddles, a, b])).steps, `stuck without ${a} and ${b}`);
   assert.equal(solve(hubWithStars(f, f.levels.map(l => l.id))).steps, null);
 }));
+test('each riddle in the tower has a bonus room to itself, behind the longest equation or a door for stars', () => {
+  for (const f of TOWER.floors) {
+    const room = f.hub.rooms.find(r => r.bonus)!, door = f.hub.doors.find(d => d.b === room.id)!, riddles = f.levels.filter(hasRiddles).map(l => l.id);
+    assert.deepEqual(room.portals, riddles);
+    assert.ok(door.a === f.hub.start && door.stays);
+    const all = hubWithStars(f, riddles), into = { ...all, rooms: all.rooms.map(r => ({ ...r, goal: r === all.rooms.find(x => x.id === room.id) })) };
+    const steps = solve(into).steps, won = f.levels.filter(l => !hasRiddles(l)).reduce((n, l) => n + mostStars(l), 0);
+    assert.ok(steps, f.hub.id);
+    if (door.stars) assert.ok(door.stars > won / 2 && door.stars < won);
+    else assert.ok(parseEquation(door.eq).slotSides.length > Math.max(...f.hub.doors.filter(d => d !== door).map(d => parseEquation(d.eq).slotSides.length)));
+  }
+});
+test('a door for stars counts the ones already spent, and uses none up', () => {
+  const l = TOWER.floors[1]!.hub, stars = (n: number) => newState(l, Array<string>(n).fill('★')), spent = ok(openStarChest(l, stars(7), 'k1'));
+  assert.ok(!('h3' in spent.opened) && walk(l, stars(8), 'riddle').ok);
+  const s = ok(walk(l, { ...spent, inventory: [...spent.inventory, '★'] }, l.start)), t = ok(place(l, ok(walk(l, s, l.start)), '2', 'h1', 0));
+  assert.ok(walk(l, t, 'riddle').ok);
+  assert.equal(has(t).split('★').length - 1, 6);
+});
 test('the tower adds operators floor by floor, with at most one star chest in a level', () => {
   TOWER.floors.forEach((f, i) => {
     const text = JSON.stringify([f.hub, ...f.levels].map(l => [l.doors.map(d => d.eq), l.rooms.map(r => [r.tiles, r.vaults, r.chests, r.lamps, r.clues, r.starChests])]));

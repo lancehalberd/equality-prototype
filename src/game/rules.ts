@@ -35,7 +35,8 @@ export const chestsOf = (level: Level) => level.rooms.flatMap(r => r.chests ?? [
 export const lampsOf = (level: Level) => level.rooms.flatMap(r => r.lamps ?? []);
 export const forgesOf = (level: Level) => level.rooms.flatMap(r => r.forges ?? []);
 export const starChestsOf = (level: Level) => level.rooms.flatMap(r => r.starChests ?? []);
-export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)].map(e => e.id);
+const puzzleDoors = (level: Level) => level.doors.filter(d => !d.stars);
+export const equationIds = (level: Level) => [...puzzleDoors(level), ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)].map(e => e.id);
 export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean; forge: boolean } {
   const v = vaultsOf(level).find(x => x.id === id), f = forgesOf(level).find(x => x.id === id);
   const e = v ?? f ?? [...level.doors, ...chestsOf(level), ...lampsOf(level)].find(x => x.id === id);
@@ -45,7 +46,7 @@ export function equationOf(level: Level, id: string): { eq: Equation; vault: boo
 
 export function newState(level: Level, extra: Tile[] = []): State {
   const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: {}, seen: [] };
-  for (const d of [...level.doors, ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
+  for (const d of [...puzzleDoors(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
     s.slots[v.id] = [...eq.initial];
@@ -57,11 +58,14 @@ export function newState(level: Level, extra: Tile[] = []): State {
 }
 
 export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!);
-export const isOpen = (level: Level, s: State, doorId: string) => doorId in s.opened || result(level, s, doorId).solved;
+export const isOpen = (level: Level, s: State, doorId: string) => doorId in s.opened || (doorId in s.slots && result(level, s, doorId).solved);
+/** Every star won in a hub so far: the ones left, and the ones spent on chests. */
+export const starsWon = (level: Level, s: State) => s.inventory.filter(t => t === STAR).length + starChestsOf(level).reduce((n, c) => n + (c.id in s.opened ? c.stars : 0), 0);
 
 /** Brings the lasting effects up to date after a change: things opened for good, rooms seen, and their loose tiles collected. */
 export function settle(level: Level, s: State): State {
-  for (const e of [...level.doors.filter(d => d.stays), ...chestsOf(level)]) {
+  for (const d of level.doors) if (d.stars && !(d.id in s.opened) && starsWon(level, s) >= d.stars) s = { ...s, opened: { ...s.opened, [d.id]: [] } };
+  for (const e of [...puzzleDoors(level).filter(d => d.stays), ...chestsOf(level)]) {
     if (e.id in s.opened || !result(level, s, e.id).solved) continue;
     const used = s.slots[e.id]!, inside = 'tiles' in e ? e.tiles : [];
     s = {

@@ -39,6 +39,8 @@ export interface Room {
   portals?: string[];
   /** Contents can be seen before the room is reached. */
   glass?: boolean;
+  /** Extra content that nothing else needs. It gets a look of its own (used by the hub, for riddles). */
+  bonus?: boolean;
   /** Walking into this room finishes the level. */
   goal?: boolean;
 }
@@ -64,7 +66,13 @@ export interface Door {
   id: string;
   /** The equation is changed from room a. */
   a: string; b: string;
+  /** Left empty on a door with `stars`. */
   eq: EquationText;
+  /**
+   * Opens for good once this many stars have been won in the hub's levels, whether or not they have
+   * been spent since. It uses none up. Set `stays` too.
+   */
+  stars?: number;
   /** Opens for good once solved, and returns the tiles used. */
   stays?: boolean;
   /**

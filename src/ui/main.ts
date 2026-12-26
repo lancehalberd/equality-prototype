@@ -4,7 +4,7 @@ import { format } from '../math/value.ts';
 import type { Floor, Level, World } from '../game/types.ts';
 import { exists, floorOf, isHub, levelById, levelsOf, nextFloor, WORLDS, worldOf } from '../worlds/index.ts';
 import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
-import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, settle, settles, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, settle, settles, shift, starsWon, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
 import { arrivals, type Source } from '../game/arrivals.ts';
@@ -314,7 +314,8 @@ function finish() {
   if (isHub(level)) {
     if (!save.done.includes(level.id)) { save.done.push(level.id); store(save); $('floors').innerHTML = floorsHtml(); }
     const up = nextFloor(level.id, 1);
-    if (up) { show(`<h2>Stairs to floor ${numberOf(up)}</h2><p>They stay open, so you can come back down whenever you like. Tiles and stars stay on their own floor.</p><div class="acts"><button class="go" data-do="up">Go up</button><button class="plain" data-do="close">Stay here</button></div>`); return; }
+    // Coming back down is just as easy, so there is nothing to confirm. The walk to the stairs is seen first.
+    if (up) { const from = level.id; setTimeout(() => { if (level.id === from && isDone(level, state)) enter(up.hub.id); }, 500); return; }
     if (nextFloor(level.id, -1)) { show('<h2>You reached the top</h2><p>That’s the last floor for now.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>'); return; }
     show('<h2>You’re out</h2><p>That’s the last door in this world. The next zone would start here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
     return;
@@ -358,7 +359,8 @@ const RULES = `<h2>Rules</h2><ul>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
 <li>A forge works out what’s on its left and makes it into a single tile, which you can take. The tiles you used stay locked in until you bring back a tile of the same value.</li>
-<li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional.</li>
+<li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional. In Primary Tower they’re in purple bonus rooms.</li>
+<li>A door with a star and a number opens once you’ve won that many stars on its floor. It doesn’t use them up, and stars you’ve spent still count.</li>
 <li>Where levels give stars, the stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
@@ -388,7 +390,7 @@ function preview() {
 }
 
 function press(el: Element | null) {
-  const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-down],[data-room],[data-id]');
+  const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-down],[data-stars],[data-room],[data-id]');
   if (!t) return;
   const d = t.dataset;
   if (d.star) return openWithStars(d.star);
@@ -420,6 +422,10 @@ function press(el: Element | null) {
     enter(id);
   } else if ('leave' in d) leave();
   else if ('down' in d) goDown();
+  else if ('stars' in d) {
+    const door = level.doors.find(x => x.id === d.id)!, won = starsWon(level, state);
+    if (won < door.stars!) draw(`This door opens once you’ve won ${door.stars} stars on this floor. You’ve won ${won} so far. Stars you’ve spent still count.`, true);
+  }
   else if (d.room) walkTo(d.room);
 }
 
@@ -569,7 +575,6 @@ dialog.addEventListener('click', e => {
   dialog.close();
   if (id) enter(id);
   if (what === 'hub') enter(floorOf(level.id).hub.id);
-  if (what === 'up') enter(nextFloor(level.id, 1)!.hub.id);
   if (what === 'press') $(b!.dataset.id!).click();
   if (what === 'reset') askReset(b!.dataset.world!);
   if (what === 'wipe') { resetWorld(b!.dataset.world!); chooseWorld(); }

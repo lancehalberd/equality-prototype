@@ -6,6 +6,7 @@ import { check, parseEquation } from '../src/game/equation.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
 import { equationIds, newState, pickUp, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
+import { arrivals } from '../src/game/arrivals.ts';
 import type { Level } from '../src/game/types.ts';
 
 const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
@@ -130,4 +131,31 @@ test('a pinch needs both sides', () => {
 test('rooms in every level are clear of each other', () => {
   for (const l of all) for (const a of l.rooms) for (const b of l.rooms) if (a !== b)
     assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${l.id}: ${a.id} ${b.id}`);
+});
+
+test('arrivals account for every tile gained, and say where it came from', () => {
+  // A long random walk through each level: tiles gained must match the inventory after every move.
+  let seed = 7;
+  const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length]!;
+  let earned = 0;
+  for (const level of WORLDS.flatMap(w => w.levels)) {
+    let s = newState(level);
+    for (let i = 0; i < 5000; i++) {
+      const room = pick(level.rooms), eq = pick(equationIds(level)), row = s.slots[eq]!, slot = pick([...row.keys()]);
+      const o = pick([
+        () => walk(level, s, room.id), () => pickUp(level, s, s.at, pick([0, 1, 2, 3])), () => take(level, s, eq, slot),
+        () => (s.inventory.length ? place(level, s, pick(s.inventory), eq, slot) : walk(level, s, room.id)),
+      ])();
+      if (!o.ok) continue;
+      const got = arrivals(level, s, o.state), count = (list: string[], t: string) => list.filter(x => x === t).length;
+      for (const t of new Set([...s.inventory, ...o.state.inventory])) {
+        const gain = count(o.state.inventory, t) - count(s.inventory, t), flying = got.filter(a => a.tile === t).length;
+        // A tile just placed can be handed straight back, so one more may arrive than the total rose by.
+        assert.ok(flying === Math.max(0, gain) || (got.some(a => a.earned) && flying === gain + 1), `${level.id}: ${t}`);
+      }
+      earned += got.filter(a => a.earned).length;
+      s = o.state;
+    }
+  }
+  assert.ok(earned > 20, `only ${earned} tiles were earned`);
 });

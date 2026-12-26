@@ -38,6 +38,13 @@ font:700 23px/1 Literata,Georgia,serif;box-shadow:inset 0 0 0 2px #c9d2f4,inset 
 .tile.preview{position:absolute;left:50%;top:0;transform:translateX(-50%);opacity:.72;pointer-events:none}
 .swap{position:absolute;right:-8px;top:-9px;width:20px;height:20px;padding:2px;border-radius:50%;background:#fff;color:var(--ink);pointer-events:none;z-index:1}
 
+/* tiles on their way to the tray, and the glow where they land */
+.tile.flying{position:fixed;left:0;top:0;z-index:98;height:50px;min-width:50px;font-size:27px;pointer-events:none;will-change:transform}.tile.operator.flying{font-size:33px}
+.tile.earned{outline:3px solid #fff;filter:drop-shadow(0 0 12px #ffe08a)}
+#tray .coming{opacity:.22}
+.landed::after{content:'';position:absolute;inset:-5px;border-radius:12px;pointer-events:none;box-shadow:0 0 0 3px #ffe08a,0 0 20px 8px var(--saffron);opacity:0;animation:landed 1.1s var(--age,0s)}
+@keyframes landed{0%,35%{opacity:1}}
+
 .tile.operator{font-size:28px}#tray .tile.operator{font-size:33px}
 
 /* rooms */

@@ -5,11 +5,14 @@ import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
 import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, tileHtml, trayHtml, type Selection } from './view.ts';
+import { arrivals, type Source } from '../game/arrivals.ts';
+import { makeFlights, middle, type Flight, type Point } from './fly.ts';
 import { load, store } from './save.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const view = $('view'), board = $('board'), map = $('map'), tray = $('tray'), player = $('player'), dialog = $<HTMLDialogElement>('dialog');
 player.innerHTML = PLAYER;
+const flights = makeFlights(tray);
 
 const save = load();
 let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null, zoomed = false;
@@ -39,6 +42,7 @@ function draw(note = '') {
   map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, decimals: !!save.decimals });
   $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
   tray.innerHTML = trayHtml(state, sel);
+  flights.mark();
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
   map.dataset.level = level.id;
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
@@ -77,6 +81,20 @@ function glide(pts: { x: number; y: number }[]) {
 const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests]), l.doors]);
 function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); (save.last ??= {})[worldOf(level.id).id] = level.id; save.where = level.id; save.states[level.id] = state; store(save); }
 
+/** Where a tile dragged by hand was let go. It flies from there, not from where it started. */
+let letGo: { tile: Tile; at: Point } | null = null;
+/** Finds where new tiles are coming from. Call it before redrawing, while they are still on the map. */
+function incoming(after: State): Flight[] {
+  const find = (s: Source) => 'pick' in s ? map.querySelector(`[data-pick="${s.pick}"]`)
+    : 'eq' in s ? map.querySelector(`[data-eq="${s.eq}"][data-slot="${s.slot}"]`)
+    : map.querySelectorAll(`[data-id="${s.chest}"] .lid .tile`)[s.index] ?? map.querySelector(`[data-id="${s.chest}"] .lid`);
+  return arrivals(level, state, after).flatMap(({ tile, from, earned }) => {
+    if (!earned && letGo?.tile === tile) return [{ tile, from: letGo.at, earned }];
+    const el = find(from);
+    return el ? [{ tile, from: middle(el), earned }] : [];
+  });
+}
+
 /** Applies a list of rule moves as one step that Undo takes back together. */
 function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
   let s = state;
@@ -90,12 +108,14 @@ function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
   const before = state, won = Object.keys(s.opened).filter(id => !(id in before.opened));
   const shut = level.doors.some(d => isOpen(level, before, d.id) && !isOpen(level, s, d.id));
   const opened = level.doors.some(d => !isOpen(level, before, d.id) && isOpen(level, s, d.id));
+  const coming = incoming(s);
   history.push(before); state = s;
   keep();
   const box = level.rooms.flatMap(r => r.chests ?? []).find(b => won.includes(b.id));
   draw(box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
     : won.length ? 'The door is open for good, and you have your tiles back.'
     : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : note);
+  flights.fly(coming);
   if (path.length > 1) animateWalk(path); else stand();
   if (isDone(level, state) && !isDone(level, before)) finish();
   return true;
@@ -186,7 +206,9 @@ function enter(id: string, fresh = false) {
   const old = saved(level);
   state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; zoomed = false;
-  keep(); draw(); fit(); stand();
+  flights.clear(); keep(); draw(); fit(); stand();
+  const from = prize && map.querySelector(`[data-portal="${prize}"]`);
+  if (from) { flights.fly([{ tile: levelById(prize!).reward!, from: { ...middle(from), size: 42 }, earned: true }]); prize = null; }
   const porch = porchSpot(level);
   if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
 }
@@ -197,6 +219,8 @@ function leave() {
 
 function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open) dialog.showModal(); }
 
+/** A level just finished, whose tile has not been seen arriving in the hub yet. */
+let prize: string | null = null;
 function finish() {
   const { hub } = worldOf(level.id);
   if (isHub(level)) {
@@ -210,6 +234,7 @@ function finish() {
     save.shapes![hub.id] = shapeOf(hub);
     save.states[hub.id] = { ...s, inventory: [...s.inventory, r] };
     store(save);
+    prize = level.id;
   }
   setTimeout(() => show(`<h2>Level complete</h2><p>${first ? `You won ${tileHtml(r, 'tabindex="-1"', say(r))} to use in the house.` : 'You already have the tile from this level.'}</p>
 <div class="acts"><button class="go" data-do="hub">Back to the house</button></div>`), 550);
@@ -331,6 +356,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
   if (!g?.ghost) return;
   g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
   if (cancelled) return;
+  letGo = { tile: g.tile, at: { x: e.clientX, y: e.clientY, size: 50 } };
   const at = document.elementFromPoint(e.clientX, e.clientY), to = dropTarget(e)?.dataset;
   const { eq, slot, pick: loose } = g.from.dataset;
   if (loose) {
@@ -340,6 +366,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
     if (to) put(g.tile, to.eq!, Number(to.slot));
   } else if (!to) lift(eq, Number(slot), false);
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
+  letGo = null;
 }
 document.documentElement.addEventListener('pointerleave', () => { mouse = null; preview(); });
 document.addEventListener('pointerup', e => drop(e, false));
@@ -351,7 +378,7 @@ document.addEventListener('click', e => {
   if (sel && !(e.target as Element).closest('[data-inv],[data-pick],[data-eq]')) { sel = null; draw(); }
 }, true);
 
-function undo() { const s = history.pop(); if (s) { state = s; sel = null; keep(); draw('Took back the last move.'); stand(); } }
+function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
 $('hint').onclick = () => { $('status').textContent = level.hint; };
@@ -374,6 +401,7 @@ function resetWorld(id: string) {
   const w = WORLDS.find(x => x.id === id)!, ids = idsIn(w);
   save.done = save.done.filter(x => !ids.includes(x));
   for (const x of ids) delete save.states[x];
+  if (prize && ids.includes(prize)) prize = null;
   delete save.last?.[id];
   if (worldOf(level.id) === w) enter(w.hub.id, true); else store(save);
 }

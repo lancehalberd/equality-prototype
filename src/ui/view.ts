@@ -148,6 +148,6 @@ export function trayHtml(s: State, sel: Selection): string {
   if (!kinds.length) return '<span class="none">Your tiles appear here when you pick them up.</span>';
   return kinds.map(t => {
     const n = s.inventory.filter(x => x === t).length;
-    return tileHtml(t, 'data-inv', `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : '', n > 1 ? `<span class="count">${n}</span>` : '');
+    return tileHtml(t, `data-inv data-count="${n}"`, `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : '', n > 1 ? `<span class="count">${n}</span>` : '');
   }).join('');
 }

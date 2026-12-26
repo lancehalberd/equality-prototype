@@ -398,63 +398,82 @@ function press(el: Element | null) {
   else if (d.room) walkTo(d.room);
 }
 
-let drag: { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null } | null = null;
+interface Drag { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElement | null; over: HTMLElement | null; /** The middle of the tile, which is what aims. */ at: { x: number; y: number } }
+let drag: Drag | null = null;
 let skipClick = false;
+/** Size of a tile being dragged, wherever it came from, and how far above a fingertip it floats to stay in view. */
+const HELD_SIZE = 56, FLOAT = 44;
 document.addEventListener('pointerdown', e => {
   skipClick = false;
   const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile[data-eq]');
-  if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null, over: null };
+  if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null, over: null, at: { x: e.clientX, y: e.clientY } };
 });
 /**
  * The space a drop would land in. A drop that just misses goes to the nearest space that can take
- * it, within reach of a fingertip on touch screens and a little less with a mouse.
+ * it, a little further on touch screens than with a mouse.
  */
-function dropTarget(e: PointerEvent): HTMLElement | null {
-  if (drag?.tile === STAR) return document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-star]') ?? null;
-  const at = document.elementFromPoint(e.clientX, e.clientY), hit = at?.closest<HTMLElement>('#map [data-eq]');
+function dropTarget(tile: Tile, x: number, y: number, touch: boolean): HTMLElement | null {
+  const at = document.elementFromPoint(x, y);
+  if (tile === STAR) return at?.closest<HTMLElement>('[data-star]') ?? null;
+  const hit = at?.closest<HTMLElement>('#map [data-eq]');
   if (hit) return hit;
   if (!at?.closest('main')) return null;
-  let best: HTMLElement | null = null, least = e.pointerType === 'mouse' ? 22 : 48;
+  let best: HTMLElement | null = null, least = touch ? 32 : 22;
   for (const el of map.querySelectorAll<HTMLElement>('[data-eq]')) {
-    const b = el.getBoundingClientRect(), eq = el.dataset.eq!;
+    const b = el.getBoundingClientRect(), eq = el.dataset.eq!, slot = Number(el.dataset.slot);
     // Near misses favour blank spaces a little over swapping a placed tile.
-    const far = Math.hypot(Math.max(b.left - e.clientX, 0, e.clientX - b.right), Math.max(b.top - e.clientY, 0, e.clientY - b.bottom)) + (el.dataset.tile ? 6 : 0);
+    const far = Math.hypot(Math.max(b.left - x, 0, x - b.right), Math.max(b.top - y, 0, y - b.bottom)) + (el.dataset.tile ? 6 : 0);
     if (far >= least) continue;
     const room = whereToStand(level, state, eq);
-    if (!room || lockedReason(level, { ...state, at: room }, eq, Number(el.dataset.slot))) continue;
-    if (isOutput(level, eq, Number(el.dataset.slot)) && !takesBack(eq, drag!.tile)) continue;
+    if (!room || lockedReason(level, { ...state, at: room }, eq, slot)) continue;
+    if (isOutput(level, eq, slot) && !takesBack(eq, tile)) continue;
     best = el; least = far;
   }
   return best;
+}
+/** Shows a tile as taken away. One of several leaves the rest as they are, and the count drops while it glows. */
+function setAway(from: HTMLElement) {
+  const badge = from.querySelector<HTMLElement>('.count'), left = Number(from.dataset.count ?? 1) - 1;
+  if (badge && left > 0) { badge.textContent = String(left); badge.hidden = false; badge.classList.add('fewer'); } else from.classList.add('away');
 }
 document.addEventListener('pointermove', e => {
   mouse = e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY };
   if (!drag) return preview();
   if (!drag.ghost) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
-    drag.ghost = drag.from.cloneNode(true) as HTMLElement;
-    drag.ghost.classList.add('ghost');
-    drag.ghost.querySelector('.count')?.remove();
+    const holder = document.createElement('div');
+    holder.innerHTML = tileHtml(drag.tile, 'tabindex="-1" aria-hidden="true"', '', 'ghost');
+    drag.ghost = holder.firstElementChild as HTMLElement;
     document.body.append(drag.ghost);
+    setAway(drag.from);
     preview();
   }
-  drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
-  aim(e);
+  aim(drag, e);
 });
-function aim(e: PointerEvent) {
-  if (!drag) return;
-  const over = dropTarget(e);
-  if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over; }
+/** Moves the dragged tile. Over a space that will take it, it settles into that space, to show where it would land. */
+function aim(d: Drag, e: PointerEvent) {
+  // It rises off the finger over the first part of the drag, so that it doesn't jump.
+  const lift = e.pointerType === 'touch' ? Math.min(FLOAT, Math.hypot(e.clientX - d.x, e.clientY - d.y)) : 0;
+  d.at = { x: e.clientX, y: e.clientY - lift };
+  // The tile aims. If there is nothing near it, a finger right on a space will do.
+  const touch = e.pointerType === 'touch', over = dropTarget(d.tile, d.at.x, d.at.y, touch) ?? (touch ? dropTarget(d.tile, e.clientX, e.clientY, touch) : null);
+  if (over !== d.over) { d.over?.classList.remove('over'); over?.classList.add('over'); d.over = over; }
+  const b = over && d.tile !== STAR ? over.getBoundingClientRect() : null, g = d.ghost!;
+  g.classList.toggle('settled', !!b);
+  g.style.left = `${b ? b.left + b.width / 2 : d.at.x}px`; g.style.top = `${b ? b.top + b.height / 2 : d.at.y}px`;
+  g.style.setProperty('--size', String(b ? b.height * 1.15 / HELD_SIZE : 1));
 }
 function drop(e: PointerEvent, cancelled: boolean) {
-  const g = drag; drag = null;
+  const g = drag;
+  if (g?.ghost && !cancelled) aim(g, e);
+  drag = null;
   if (!g?.ghost) return;
-  const chest = g.over?.dataset.star;
   g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
-  if (cancelled) return;
-  if (g.tile === STAR) { if (chest) openWithStars(chest); return; }
-  letGo = { tile: g.tile, at: { x: e.clientX, y: e.clientY, size: 50 } };
-  const to = dropTarget(e)?.dataset, { eq, slot } = g.from.dataset;
+  g.from.classList.remove('away'); g.from.querySelector('.count')?.classList.remove('fewer'); flights.mark();
+  if (cancelled) return draw($('status').textContent ?? '');
+  if (g.tile === STAR) { if (g.over) openWithStars(g.over.dataset.star!); return; }
+  letGo = { tile: g.tile, at: { ...g.at, size: HELD_SIZE } };
+  const to = g.over?.dataset, { eq, slot } = g.from.dataset;
   if (!eq) {
     if (to) put(g.tile, to.eq!, Number(to.slot));
   } else if (!to) lift(eq, Number(slot));

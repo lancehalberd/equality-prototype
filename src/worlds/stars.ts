@@ -91,6 +91,46 @@ const LEVELS: LevelPlan[] = [
       { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 8' },
     ],
   },
+  {
+    id: 's-legs', title: 'Menagerie', intro: 'The wall shows you how to read the pictures. Riddles are extra, so you can leave whenever you like.', hint: '',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], narrow: true, clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['2', '5', '6', '7', '+', '×'], chests: [{ id: 'c1', eq: 'ant:6 + bird:2 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: 'spider:8 + ant:6 + snake:0 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 12' }],
+  },
+  {
+    id: 's-sides', title: 'Gallery', intro: 'Some of these pictures are tiles, so you can carry them.', hint: '',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], narrow: true, clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '×', 'triangle:3', 'pentagon:5', 'hexagon:6', 'octagon:8'], chests: [{ id: 'c1', eq: 'heptagon:7 + square:4 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ × _ = 40', tiles: ['★'], riddle: true }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 18' }],
+  },
+  {
+    id: 's-area', title: 'Two walls', intro: 'The same pictures don’t have to mean the same thing in every room.', hint: '',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], narrow: true, clues: ['tile2x2:4 = 4', 'half2x2:3 = 3'], tiles: ['2', '5', '8', '9', '+', '×'], chests: [{ id: 'c1', eq: 'tile3x2:4 + ell:6 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'b', cell: [1, 1], narrow: true, clues: ['tile2x2:4 = 4', 'tile3x2:6 = 6'], chests: [{ id: 'c2', eq: 'tile3x3:9 + ell:3 + half2x2:2 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 13', stays: true },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 17' },
+    ],
+  },
+  {
+    id: 's-slices', title: 'Slices', intro: 'These pictures are smaller than 1.', hint: '',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], narrow: true, clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['3', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], chests: [{ id: 'c1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9' }],
+  },
 ];
 
 const HUB: LevelPlan = {
@@ -99,12 +139,14 @@ const HUB: LevelPlan = {
   hint: 'There are two pairs of numbers here that make 10. For the gate, think of 64 as 63 + 1.',
   start: 'yard', entrance: 'left',
   rooms: [
-    { id: 'gate', name: 'Gate', cell: [0, 0], goal: true },
-    { id: 'yard', name: 'Yard', cell: [0, 1], tiles: ['4', '+'], portals: ['s-lamp', 's-extra', 's-share'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 2, tiles: ['4'] }, { id: 'k3', stars: 2, tiles: ['÷'] }] },
-    { id: 'study', name: 'Study', cell: [1, 1], portals: ['s-between', 's-borrow'], vaults: [{ id: 'v1', eq: '[4] [×] [1] = _ _ _' }], starChests: [{ id: 'k4', stars: 2, tiles: ['9'] }, { id: 'k5', stars: 2, tiles: ['×'] }] },
-    { id: 'loft', name: 'Loft', cell: [1, 0], portals: ['s-shut', 's-full'], starChests: [{ id: 'k6', stars: 3, tiles: ['7'] }, { id: 'k7', stars: 3, tiles: ['9'] }] },
+    { id: 'gate', name: 'Gate', cell: [1, 0], goal: true },
+    { id: 'yard', name: 'Yard', cell: [1, 1], tiles: ['4', '+'], portals: ['s-lamp', 's-extra', 's-share'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 2, tiles: ['4'] }, { id: 'k3', stars: 2, tiles: ['÷'] }] },
+    { id: 'study', name: 'Study', cell: [2, 1], portals: ['s-between', 's-borrow'], vaults: [{ id: 'v1', eq: '[4] [×] [1] = _ _ _' }], starChests: [{ id: 'k4', stars: 2, tiles: ['9'] }, { id: 'k5', stars: 2, tiles: ['×'] }] },
+    { id: 'riddles', name: 'Riddle room', cell: [0, 1], narrow: 340, portals: ['s-legs', 's-sides', 's-area', 's-slices'], glass: true },
+    { id: 'loft', name: 'Loft', cell: [2, 0], portals: ['s-shut', 's-full'], starChests: [{ id: 'k6', stars: 3, tiles: ['7'] }, { id: 'k7', stars: 3, tiles: ['9'] }] },
   ],
   doors: [
+    { id: 'h0', a: 'yard', b: 'riddles', eq: '_ = 4', stays: true },
     { id: 'h1', a: 'yard', b: 'study', eq: '_ _ _ = 10' },
     { id: 'h2', a: 'study', b: 'loft', eq: '_ _ _ = 24', stays: true },
     { id: 'h3', a: 'yard', b: 'gate', eq: '_ _ _ _ _ = 64' },
@@ -113,6 +155,6 @@ const HUB: LevelPlan = {
 
 export const STARS: World = {
   id: 'stars', name: 'Star World',
-  about: 'An experiment. Seven levels with extra stars to go after, and a hub that doesn’t need them all.',
+  about: 'An experiment. Seven levels with extra stars to go after, four with picture riddles, and a hub that doesn’t need them all.',
   hub: arrange(HUB), levels: LEVELS.map(arrange),
 };

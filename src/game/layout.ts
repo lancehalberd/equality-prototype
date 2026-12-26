@@ -2,18 +2,19 @@
  * Works out room sizes and positions, so a level can be written as rooms on a grid.
  * Widths are estimates of what style.css draws, on the generous side.
  */
-import type { Tile } from '../math/expr.ts';
+import { tileKind, type Tile } from '../math/expr.ts';
 import { parseEquation } from './equation.ts';
 import type { Door, Level, Room } from './types.ts';
 
 /** A room by grid position, [column, row], in place of map pixels. */
-export type RoomPlan = Omit<Room, 'x' | 'y' | 'w' | 'h'> & { cell: [column: number, row: number] };
+export type RoomPlan = Omit<Room, 'x' | 'y' | 'w' | 'h'> & { cell: [column: number, row: number]; /** As narrow as its contents allow, or this wide, so that a phone can show all of it. */ narrow?: true | number };
 export type LevelPlan = Omit<Level, 'rooms'> & { rooms: RoomPlan[] };
 
-const tileW = (t: Tile) => Math.max(42, 14 + t.length * 14);
+const isPicture = (t: Tile) => tileKind(t) === 'picture';
+const tileW = (t: Tile) => isPicture(t) ? 66 : Math.max(42, 14 + t.length * 14);
 function equationW(text: string): number {
   const eq = parseEquation(text);
-  const cells = eq.cells.reduce((w, c) => w + 5 + ('fixed' in c ? Math.max(20, c.fixed.length * 14) : c.initial ? tileW(c.initial) : 42), 0);
+  const cells = eq.cells.reduce((w, c) => w + 5 + ('fixed' in c ? isPicture(c.fixed) ? 64 : Math.max(20, c.fixed.length * 14) : c.initial ? tileW(c.initial) : 42), 0);
   return cells + eq.relations.length * 25;
 }
 const doorW = (d: Door) => Math.max(110, equationW(d.eq) + (d.stays ? 38 : 30));
@@ -22,8 +23,9 @@ type Box = [w: number, h: number];
 function contents(r: RoomPlan): Box[] {
   const row = (ts: Tile[]) => ts.reduce((w, t) => w + tileW(t) + 10, -10);
   return [
-    ...(r.tiles?.length ? [[row(r.tiles), 46] as Box] : []),
-    ...(r.chests ?? []).map((c): Box => [Math.max(158, equationW(c.eq) + 34, c.tiles.length * 36 + 36), 134]),
+    ...(r.tiles?.length ? [[row(r.tiles), r.tiles.some(isPicture) ? 60 : 46] as Box] : []),
+    ...(r.clues?.length ? [[Math.max(...r.clues.map(equationW)) + 40, r.clues.length * 62 + 24] as Box] : []),
+    ...(r.chests ?? []).map((c): Box => [Math.max(158, equationW(c.eq) + 34, c.tiles.length * 36 + 36), c.riddle ? 146 : 134]),
     ...(r.vaults ?? []).map((v): Box => [Math.max(310, equationW(v.eq) + 40), 90]),
     ...(r.lamps ?? []).map((v): Box => [Math.max(170, equationW(v.eq) + 34), 140]),
     ...(r.starChests ?? []).map((c): Box => [Math.max(120, c.stars * 26 + 34, c.tiles.length * 36 + 36), 104]),
@@ -43,7 +45,9 @@ function heightFor(boxes: Box[], inner: number): number {
 function sizeOf(r: RoomPlan, atLeast: number): Box {
   const boxes = contents(r), side = 76, top = r.name ? 40 : 22;
   let best: Box = [0, 0], cost = Infinity;
-  for (let w = Math.max(210, atLeast, side + Math.max(0, ...boxes.map(b => b[0]))); w <= 1000; w += 10) {
+  const least = Math.max(210, atLeast, side + Math.max(0, ...boxes.map(b => b[0])));
+  if (r.narrow) { const w = Math.max(least, r.narrow === true ? 0 : r.narrow); return [w, Math.max(130, heightFor(boxes, w - side) + top)]; }
+  for (let w = least; w <= 1000; w += 10) {
     const h = Math.max(130, heightFor(boxes, w - side) + top), c = w * h * (1 + Math.abs(Math.log(w / h / 1.7)) / 3);
     if (c < cost) { cost = c; best = [w, h]; }
   }
@@ -70,7 +74,7 @@ export function arrange(plan: LevelPlan): Level {
   return {
     ...plan,
     entrance: plan.entrance ?? (taken(c - 1) ? 'right' : 'left'),
-    rooms: rooms.map(({ cell, ...room }) => ({
+    rooms: rooms.map(({ cell, narrow: _, ...room }) => ({
       ...room, x: before(colW, gapX, cell[0]), y: before(rowH, gapY, cell[1]), w: colW[cell[0]]!, h: rowH[cell[1]]!,
     })),
   };

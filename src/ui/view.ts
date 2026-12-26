@@ -1,6 +1,7 @@
 /** Turns a level and its state into HTML. Reads the rules, never changes them. */
 import { STAR, tileKind, type Tile } from '../math/expr.ts';
 import type { Chest, Door, Level, Room, StarChest } from '../game/types.ts';
+import { pictureHtml, pictureName } from './pictures.ts';
 import { givesStars, mostStars, starsNow } from '../game/stars.ts';
 import { formatDecimal } from '../math/value.ts';
 import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
@@ -16,9 +17,9 @@ const STAR_PATH = 'M12 1.800l3.100 6.500 7.100.9-5.200 4.900 1.300 7.100L12 17.7
 /** A row of stars, the first `got` of them filled in. */
 export const starRow = (got: number, of: number) =>
   `<span class="stars">${Array.from({ length: of }, (_, i) => `<svg class="${i < got ? 'got' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`).join('')}</span>`;
-export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : t);
+export const face = (t: Tile) => (tileKind(t) === 'picture' ? pictureHtml(t) : t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : t);
 const NAMES: Record<string, string> = { '★': 'star', '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
-export const say = (t: Tile) => NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t);
+export const say = (t: Tile) => tileKind(t) === 'picture' ? pictureName(t) : NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t);
 
 export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
   `<button type="button" class="tile ${tileKind(t)} ${cls}" ${data} data-tile="${t}" aria-label="${label}">${face(t)}${extra}</button>`;
@@ -58,9 +59,9 @@ interface Ctx { level: Level; s: State; sel: Selection; done: string[]; stars: R
 function cells(c: Ctx, id: string, list: Cell[]): string {
   const near = whereToStand(c.level, c.s, id), used = c.s.opened[id];
   return list.map(x => {
-    if ('fixed' in x) return `<span class="fix">${face(x.fixed)}</span>`;
+    if ('fixed' in x) return `<span class="fix ${tileKind(x.fixed) === 'picture' ? 'art' : ''}">${face(x.fixed)}</span>`;
     // Something opened for good shows how it was solved, carved in place.
-    if (used) return used[x.slot] ? `<span class="fix">${face(used[x.slot]!)}</span>` : '';
+    if (used) return used[x.slot] ? `<span class="fix ${tileKind(used[x.slot]!) === 'picture' ? 'art' : ''}">${face(used[x.slot]!)}</span>` : '';
     const t = c.s.slots[id]![x.slot], data = `data-eq="${id}" data-slot="${x.slot}"`;
     if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);
     const free = near && !lockedReason(c.level, { ...c.s, at: near }, id, x.slot);
@@ -69,10 +70,16 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
   }).join('');
 }
 
+/** Pictures and riddles give nothing away: no values, and no word on what is wrong. */
+const isSecret = (c: Ctx, id: string) =>
+  c.level.rooms.some(r => r.chests?.some(b => b.id === id && b.riddle)) ||
+  [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].some(t => t && tileKind(t) === 'picture');
 const sideText = (r?: SideResult) => r?.text ?? '';
 const SIGN = { '=': ['=', 'is not'], '<': ['&lt;', 'is not less than'], '>': ['&gt;', 'is not more than'] } as const;
 /** What is wrong with an equation whose spaces are all in use. */
-function note(eq: Equation, r: Result): string {
+function note(c: Ctx, id: string): string {
+  if (isSecret(c, id)) return '';
+  const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id);
   const all = eq.sides.map(w => r.of[w]!);
   if (r.solved || all.some(x => !x.full)) return '';
   const i = r.wrong!, a = all[i]!, b = all[i + 1]!;
@@ -82,31 +89,31 @@ function note(eq: Equation, r: Result): string {
 /** The current value of a side as a decimal, or a dash when it has none yet. */
 const decimal = (x?: SideResult) => `<span class="dec">${x?.value ? formatDecimal(x.value) : '–'}</span>`;
 function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div class="row">${html}</div>`): string {
-  const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!);
+  const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!), secret = isSecret(c, id);
   return `<div class="row both">${eq.sides.map((w, i) => `${i ? `<span class="fix">${SIGN[eq.relations[i - 1]!][0]}</span>` : ''}
-<div class="half">${wrap(w, cells(c, id, eq.cells.filter(x => x.side === w)))}${c.decimals ? decimal(r.of[w]) : ''}</div>`).join('')}</div>`;
+<div class="half">${wrap(w, cells(c, id, eq.cells.filter(x => x.side === w)))}${c.decimals ? (secret ? '<span class="dec">?</span>' : decimal(r.of[w])) : ''}</div>`).join('')}</div>`;
 }
 /** The line under an equation. The decimal values take its place when they are switched on. */
 const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
 function chest(c: Ctx, b: Chest): string {
-  const open = b.id in c.s.opened, { eq } = equationOf(c.level, b.id);
+  const open = b.id in c.s.opened;
   const inside = open ? '<span class="empty">Empty</span>' : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
   const label = open ? 'Open chest, empty' : b.hidden ? 'Chest, contents unknown' : `Chest holding ${b.tiles.map(say).join(', ')}`;
-  return `<div class="chest ${open ? 'open' : ''}" data-id="${b.id}" role="group" aria-label="${label}"><div class="lid">${inside}</div>${open ? '' : '<span class="clasp"></span>'}
-<div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : note(eq, result(c.level, c.s, b.id)))}</div></div>`;
+  return `<div class="chest ${open ? 'open' : ''} ${b.riddle ? 'riddle' : ''}" data-id="${b.id}" role="group" aria-label="${label}"><div class="lid">${inside}</div>${open ? '' : '<span class="clasp"></span>'}
+<div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : b.riddle ? 'Riddle' : note(c, b.id))}</div></div>`;
 }
 
 function vault(c: Ctx, id: string): string {
-  const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id), free = c.s.freeSide[id];
+  const r = result(c.level, c.s, id), free = c.s.freeSide[id];
   const wrap = (w: Side, html: string) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${html}</div>`;
-  const text = r.solved ? 'Equal: take from either side' : note(eq, r) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
+  const text = r.solved ? 'Equal: take from either side' : note(c, id) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
   return `<div class="vault" data-id="${id}">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
 }
 
 function lamp(c: Ctx, id: string): string {
   const r = result(c.level, c.s, id), lit = r.solved;
   return `<div class="lamp ${lit ? 'lit' : ''}" data-id="${id}" role="group" aria-label="Lamp, ${lit ? 'lit' : 'not lit'}">${starRow(lit ? 1 : 0, 1)}
-<div class="body">${sidesHtml(c, id)}${noteHtml(c, lit ? 'Lit while this is true' : note(equationOf(c.level, id).eq, r))}</div></div>`;
+<div class="body">${sidesHtml(c, id)}${noteHtml(c, lit ? 'Lit while this is true' : note(c, id))}</div></div>`;
 }
 
 function starChest(c: Ctx, b: StarChest): string {
@@ -136,11 +143,12 @@ function door(c: Ctx, d: Door): string {
   const arrows = [first ? lo : hi, ...(d.twoWay ? [first ? hi : lo] : [])];
   // A door carried over from an older save is open, but how it was solved isn't known.
   const unknown = !!c.s.opened[d.id]?.every(t => !t);
-  const wrong = note(equationOf(c.level, d.id).eq, result(c.level, c.s, d.id));
+  const wrong = note(c, d.id);
   return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
 ${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.stays ? 'Solve once' : 'Closed'))}</div>`;
 }
 
+const clue = (text: string) => `<div class="row">${text.split(' ').map(w => `<span class="fix ${tileKind(w) === 'picture' ? 'art' : ''}"${tileKind(w) === 'picture' ? ` role="img" aria-label="${say(w)}"` : ''}>${face(w)}</span>`).join('')}</div>`;
 function room(c: Ctx, r: Room, near: Set<string>): string {
   const pos = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
   const seen = c.s.seen.includes(r.id);
@@ -148,7 +156,7 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const cls = r.id === c.s.at ? 'here' : near.has(r.id) ? 'near' : 'far';
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
-${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.lamps ?? []).map(v => lamp(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p), c.stars[p] ?? 0)).join('')}${(r.starChests ?? []).map(b => starChest(c, b)).join('')}
+${r.clues ? `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>` : ''}${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.lamps ?? []).map(v => lamp(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p), c.stars[p] ?? 0)).join('')}${(r.starChests ?? []).map(b => starChest(c, b)).join('')}
 ${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>` : ''}</div>`;
 }
 
@@ -170,7 +178,7 @@ export function mapHtml(c: Ctx): string {
   return porch(c.level) + c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
 }
 
-const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
+const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, picture: 1.5, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
 export function trayHtml(s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
   if (!kinds.length) return '<span class="none">Your tiles appear here when you pick them up.</span>';

@@ -25,6 +25,8 @@ export interface Room {
   lamps?: { id: string; eq: EquationText }[];
   /** Boxes that open for a number of stars (used by the hub). The stars are spent for good. */
   starChests?: StarChest[];
+  /** Solved equations on the wall, which show what the pictures in this room stand for. */
+  clues?: EquationText[];
   /** Entrances to other levels (used by the hub). */
   portals?: string[];
   /** Contents can be seen before the room is reached. */
@@ -37,6 +39,8 @@ export interface Chest {
   id: string;
   eq: EquationText;
   tiles: Tile[];
+  /** Gives no feedback on wrong answers. Only for extras: nothing needed to finish a level goes in one. */
+  riddle?: boolean;
   /** Show "?" in place of the contents until it is opened. */
   hidden?: boolean;
 }

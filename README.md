@@ -23,6 +23,7 @@ Needs Node 22.18 or newer.
 - `src/game/access.ts`: where the player stands and what they can reach.
 - `src/game/solver.ts`: finds a shortest solution.
 - `src/math/`: exact values (fractions, radicals, π, e) and reading a row of tiles.
+- `src/ui/pictures.ts`: the pictures used in riddles.
 - `src/ui/`: drawing, input, saved progress.
 
 ## Writing a level
@@ -53,6 +54,14 @@ chest's tiles is a star to pick up. A level without a `reward` gives stars: one 
 finishing, plus these. In a hub, `starChests: [{ id, stars, tiles }]` sell tiles for stars,
 for good, so a test checks that the levels in reach always have a quarter more stars than the
 chests in reach cost. `npm run solve` shows the fewest steps for each number of stars.
+
+A picture is written `name:value`, such as `spider:8` or `pie3of8:3/8`. Players see only the
+picture (`src/ui/pictures.ts`), and any equation holding one hides its value. The same picture
+can have different values in different rooms. `clues` on a room are solved equations carved on
+the wall that show how to read them. `riddle: true` on a chest hides all feedback. Riddles may
+only hold stars, and tests check that no level or hub needs one.
+
+`narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
 
 Players can leave spaces blank, so a door like `_ _ _ = 5` opens with just a 5. To force
 an operator, carve it: `_ + _ = 5`. Give a room `glass: true` to show what is

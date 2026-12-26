@@ -123,6 +123,15 @@ display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-cont
 .starchest.enough{box-shadow:0 0 0 4px var(--saffron),0 7px 0 4px var(--shade)}.starchest.enough .lid{border-bottom-color:var(--saffron)}button.starchest:hover{filter:brightness(1.1)}
 .starchest.open{background:var(--open);cursor:default}.starchest.open .lid{background:#084f40}
 .goal .stars{margin:2px 0;color:#fff}
+
+/* riddles: pictures, and the wall that explains them */
+.pic{display:block;width:60px;height:52px}
+.fix.art{background:var(--glaze);border-radius:7px;padding:2px;box-shadow:inset 0 0 0 2px #c9d2f4}
+.clues{display:grid;gap:6px;padding:10px 14px;border-radius:8px;background:#5b4a86;box-shadow:inset 0 0 0 3px #3d3062,inset 0 6px 0 3px #3d306288;cursor:default}
+.clues .row{justify-content:flex-start}
+.tile.picture{padding:3px 5px;height:58px}.tile.picture .pic{width:56px;height:48px}#tray .tile.picture{height:58px}.lid .tile.picture .pic{width:32px;height:28px}
+.chest.riddle{background:#3a5a2c}.chest.riddle .lid{background:#4d7a3a}.chest.riddle .slot{background:#16260f;box-shadow:inset 0 0 0 2px #a3cf8d}.chest.riddle .slot.can{box-shadow:inset 0 0 0 3px var(--saffron)}.chest.riddle .slot.aim{box-shadow:inset 0 0 0 4px #fff}
+.chest.riddle .note{color:#ddf3d0}.chest.riddle .row{align-items:center}.chest.riddle.open{background:var(--open)}.chest.riddle.open .lid{background:#084f40}
 /* archways */
 .arch{width:118px;text-align:center;font-weight:700;font-size:14px;line-height:1.15}
 .arch svg{display:block;margin:0 auto 3px;width:92px;height:96px}

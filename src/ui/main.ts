@@ -2,7 +2,7 @@
 import { STAR, type Tile } from '../math/expr.ts';
 import type { Level, World } from '../game/types.ts';
 import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
-import { givesStars, isLit, mostStars, starsNow } from '../game/stars.ts';
+import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
 import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
@@ -22,7 +22,7 @@ let closeUp: boolean | null = null, zoomedIn = false;
 
 /* ---------- drawing ---------- */
 
-const PAD = 46;
+const PAD = 46, PHONE = matchMedia('(max-width:640px),(max-height:500px)');
 function fit() {
   const porch = porchSpot(level), boxes = porch ? [...level.rooms, porch] : level.rooms;
   const left = Math.min(...boxes.map(b => b.x)) - (porch ? 16 : PAD), right = Math.max(...boxes.map(b => b.x + b.w)) + PAD;
@@ -30,7 +30,7 @@ function fit() {
   const st = getComputedStyle(view), pad = parseFloat(st.paddingLeft) * 2;
   const whole = Math.min((view.clientWidth - pad) / w, (view.clientHeight - pad) / h, 1.3);
   // On a phone full size shows less than one room, so close up is halfway there.
-  const small = whole < 0.6, near = closeUp ?? small;
+  const small = whole < 0.6 && PHONE.matches, near = closeUp ?? small;
   const k = !near ? whole : small ? (whole + 1) / 2 : Math.max(1, whole);
   $('zoom').hidden = whole >= 0.95;
   $('zoom').textContent = near ? (small ? 'Map' : 'Whole map') : small ? 'Zoom' : 'Zoom in';
@@ -307,6 +307,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
+<li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. You never need a riddle to finish a level.</li>
 <li>In Star World, stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
@@ -470,7 +471,7 @@ document.addEventListener('click', e => {
 function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
-$('hint').onclick = () => { $('status').textContent = level.hint; };
+$('hint').onclick = () => { $('status').textContent = hasRiddles(level) ? 'No hints for riddles. You can always finish without solving them.' : level.hint; };
 $('decimals').onclick = () => { save.decimals = !save.decimals; store(save); draw(); };
 $('zoom').onclick = () => {
   closeUp = !zoomedIn; fit(); centre();

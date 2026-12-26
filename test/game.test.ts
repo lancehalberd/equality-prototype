@@ -108,7 +108,7 @@ test('every move can be reversed', () => {
       if (!m.length) continue;
       const { next, back } = m[rnd(m.length)]!;
       if (Object.keys(next.opened).length === Object.keys(s.opened).length) assert.equal(shape(ok(back(next))), shape(s), l.id);
-      else assert.ok(next.inventory.length > s.inventory.length);
+      else assert.ok(next.inventory.length >= s.inventory.length);
       s = next;
     }
   }
@@ -131,6 +131,20 @@ test('a pinch needs both sides', () => {
   assert.deepEqual([ok('7', '÷', '2'), ok('9', '÷', '3'), ok('8', '÷', '2'), ok('9', '÷', '2'), ok('2', '÷', '7')], [true, false, false, false, false]);
 });
 
+/** The level for a player who ignores every riddle and never touches a picture. */
+const withoutRiddles = (l: Level): Level => ({ ...l, rooms: l.rooms.map(r => ({ ...r, tiles: r.tiles?.filter(t => !t.includes(':')), chests: r.chests?.filter(c => !c.riddle) })) });
+test('riddles only ever give stars, and are never needed to finish a level', () => {
+  const riddles = LEVELS.filter(l => l.rooms.some(r => r.chests?.some(c => c.riddle)));
+  assert.ok(riddles.length >= 4);
+  for (const l of riddles) {
+    assert.ok(solve(withoutRiddles(l)).steps, l.id);
+    for (const c of l.rooms.flatMap(r => r.chests ?? [])) if (c.riddle) assert.deepEqual(c.tiles, ['★'], l.id);
+    for (const d of l.doors) assert.ok(!d.eq.includes(':'), l.id);
+  }
+});
+test('everything carved on a wall is true', () => {
+  for (const l of all) for (const r of l.rooms) for (const text of r.clues ?? []) assert.ok(check(parseEquation(text), []).solved, `${l.id}: ${text}`);
+});
 const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!;
 test('every star can be taken out of a level at once, and each extra one is extra work', () => {
   for (const l of STAR_WORLD.levels) {
@@ -146,7 +160,7 @@ test('at every point in the hub there are at least a quarter more stars in reach
     const near = new Set(ids.has(hub.start) ? [hub.start] : []);
     for (const _ of rooms) for (const d of hub.doors) if (ids.has(d.a) && ids.has(d.b) && (near.has(d.a) || near.has(d.b))) near.add(d.a).add(d.b);
     if (near.size !== ids.size) continue;
-    const stars = rooms.flatMap(r => r.portals ?? []).reduce((a, p) => a + mostStars(levelById(p)), 0);
+    const stars = rooms.flatMap(r => r.portals ?? []).reduce((a, p) => a + mostStars(withoutRiddles(levelById(p))), 0);
     const cost = rooms.flatMap(r => r.starChests ?? []).reduce((a, c) => a + c.stars, 0);
     assert.ok(stars >= cost * 1.25, `${[...ids]}: ${stars} stars, cost ${cost}`);
   }

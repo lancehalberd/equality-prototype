@@ -143,6 +143,17 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
     const given = l.rooms.find(r => r.id === l.start)!.clues!.map(c => c.split(' = ')[0]!);
     for (const t of out.eq.split(' ')) if (t.includes(':')) assert.ok(given.includes(t), `${l.id}: ${t}`);
   }
+  // No plain arithmetic either: every equation shows a picture, or can't be solved without a picture tile.
+  for (const l of riddles) {
+    const plain = l.rooms.flatMap(r => r.tiles ?? []).filter(t => !t.includes(':'));
+    for (const { id, eq } of [...l.doors, ...l.rooms.flatMap(r => r.chests ?? [])]) {
+      if (eq.includes(':')) continue;
+      const parsed = parseEquation(eq);
+      const solvable = (row: (string | null)[], left: string[]): boolean => row.length === parsed.slotSides.length ? check(parsed, row).solved
+        : solvable([...row, null], left) || left.some((t, i) => solvable([...row, t], left.filter((_, j) => j !== i)));
+      assert.ok(!solvable([], plain), `${l.id} ${id}`);
+    }
+  }
   // Pictures stay out of every other level, so nobody has to solve one.
   for (const l of all) if (!hasRiddles(l)) assert.ok(!JSON.stringify([l.rooms, l.doors.map(d => d.eq)]).match(/[a-z\d]:\d/), l.id);
 });

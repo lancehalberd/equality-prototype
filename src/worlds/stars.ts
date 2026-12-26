@@ -118,7 +118,7 @@ const LEVELS: LevelPlan[] = [
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 13', stays: true },
+      { id: 'd1', a: 'a', b: 'b', eq: 'tile3x3:4 + tile2x2:4 + half2x2:3 = _ _ _', stays: true },
       { id: 'd2', a: 'a', b: 'x', eq: 'tile2x2:4 + half2x2:3 = _ _ _', stays: true },
     ],
   },

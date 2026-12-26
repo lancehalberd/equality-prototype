@@ -54,13 +54,14 @@ const FIRST: LevelPlan[] = [
     ],
   },
   {
-    id: 't1-legs', title: 'Menagerie', intro: 'A riddle, if you want one. The wall shows you how to read the pictures.', hint: '',
+    id: 't1-legs', title: 'Menagerie', intro: 'A riddle, if you want one. The wall shows you how to read the pictures. Getting out is easy, but lighting both lamps takes every tile.', hint: '',
     start: 'a',
+    // Both lamps: 9 − 1, 5 − 3 and 7 + 7. The only + has to go to the biggest number.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['3', '5', '6', '7', '9', '+'], lamps: [{ id: 'l1', eq: 'ant:6 + bird:2 = _ _ _' }], chests: [{ id: 'c1', eq: 'spider:8 + ant:6 + snake:0 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['1', '3', '5', '7', '7', '9', '+', '−', '−'], lamps: [{ id: 'l1', eq: 'bird:2 + snake:0 = _ _ _' }, { id: 'l2', eq: 'spider:8 + ant:6 = _ _ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'dog:4 + dog:4 + dog:4 = _ _ _', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'dog:4 + dog:4 = _ _ _' }],
   },
 ];
 
@@ -170,13 +171,14 @@ const THIRD: LevelPlan[] = [
     ],
   },
   {
-    id: 't3-slices', title: 'Slices', intro: 'A riddle, if you want one. These pictures are smaller than 1.', hint: '',
+    id: 't3-slices', title: 'Slices', intro: 'A riddle, if you want one. These pictures are smaller than 1. There are enough tiles for everything here, but only just.', hint: '',
     start: 'a',
+    // Both lamps: 6 ÷ 8, 2/3 ÷ 2 and 1/2 + 1/8 + 3/8. The tempting 2 ÷ 6 leaves nothing for the door.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['3', '4', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], lamps: [{ id: 'l1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _' }], chests: [{ id: 'c1', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['2', '6', '8', 'pie1of2:1/2', 'pie2of3:2/3', 'pie1of8:1/8', 'pie3of8:3/8'], lamps: [{ id: 'l1', eq: 'pie1of6:1/6 + pie1of6:1/6 = _ ÷ _' }, { id: 'l2', eq: '_ + _ + _ = 1' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'pie1of4:1/4 + pie1of4:1/4 + pie1of4:1/4 = _ ÷ _', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'pie1of4:1/4 + pie1of4:1/4 + pie1of4:1/4 = _ ÷ _' }],
   },
 ];
 

@@ -213,10 +213,12 @@ test('a door for stars counts the ones already spent, and uses none up', () => {
   assert.ok(walk(l, t, 'riddle').ok);
   assert.equal(has(t).split('★').length - 1, 6);
 });
-test('Gallery has many ways out, but only one that leaves both lamps lit, using every tile', () => {
-  const l = level('t2-sides'), ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;
-  assert.ok(ends[0]! >= 4 && ends[2] === 1, `${ends}`);
-  assert.equal(s.flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length);
+test('riddles in the tower have several ways out, but only one that leaves both lamps lit, using every tile', () => {
+  for (const l of TOWER.floors.flatMap(f => f.levels).filter(hasRiddles)) {
+    const ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;
+    assert.ok(ends[0]! >= 3 && ends[2] === 1, `${l.id}: ${ends}`);
+    assert.equal(s.flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length, l.id);
+  }
 });
 test('the tower adds operators floor by floor, with at most one star chest in a level', () => {
   TOWER.floors.forEach((f, i) => {

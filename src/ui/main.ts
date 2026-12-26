@@ -4,7 +4,7 @@ import { format } from '../math/value.ts';
 import type { Floor, Level, World } from '../game/types.ts';
 import { exists, floorOf, isHub, levelById, levelsOf, nextFloor, WORLDS, worldOf } from '../worlds/index.ts';
 import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
-import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, settle, settles, shift, starsWon, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, result, settle, settles, shift, starsWon, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
 import { arrivals, type Source } from '../game/arrivals.ts';
@@ -219,15 +219,15 @@ function near(eq: string): string | null {
   if (!room) draw('You can’t get to the side of that with the arrow.', true);
   return room;
 }
-/** With `onward`, the next empty space is selected, so that a row can be filled tile by tile. */
-function put(tile: Tile, eq: string, slot: number, onward = !!sel && 'eq' in sel) {
+/** Places a tile and selects the next empty space, so that a row can be filled tile by tile. */
+function put(tile: Tile, eq: string, slot: number) {
   const room = near(eq);
   if (!room) return;
-  if (act([go(room), s => place(level, s, tile, eq, slot)], eq)) select(onward ? spaceAfter(eq, slot) : null);
+  if (act([go(room), s => place(level, s, tile, eq, slot)], eq)) select(spaceAfter(eq, slot));
 }
-/** The next empty space on the same side. */
+/** The next empty space on the same side, unless the equation is already true and another tile would only spoil it. */
 function spaceAfter(eq: string, slot: number): Selection {
-  if (eq in state.opened) return null;
+  if (eq in state.opened || result(level, state, eq).solved || !state.inventory.some(t => t !== STAR)) return null;
   const { eq: e } = equationOf(level, eq), row = state.slots[eq]!;
   const next = row.findIndex((t, i) => !t && i > slot && e.slotSides[i] === e.slotSides[slot]);
   return next >= 0 ? { eq, slot: next } : null;
@@ -346,7 +346,7 @@ function finish() {
 }
 
 const RULES = `<h2>Rules</h2><ul>
-<li>Tiles lying in a room are yours as soon as it opens. Click a tile, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
+<li>Tiles lying in a room are yours as soon as it opens. Click a tile, then click a blank space to place it. The next blank space is then ready, so you can keep clicking tiles. You can also click a space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
 <li>Or drag: from your tiles, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
 <li>Most doors are open only while their equation is true. Yellow arrows show which side you can change a door from.</li>
@@ -389,6 +389,8 @@ function preview() {
   at.insertAdjacentHTML('beforeend', previewHtml(tile, !!at.dataset.tile));
 }
 
+/** The space that clicking a tile just filled. Players who click a tile and then its space would otherwise take it straight back. */
+let filled: { eq: string; slot: number; at: number } | null = null;
 function press(el: Element | null) {
   const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-down],[data-stars],[data-room],[data-id]');
   if (!t) return;
@@ -401,12 +403,14 @@ function press(el: Element | null) {
   }
   if ('inv' in d) {
     const tile = d.tile!;
-    if (sel && 'eq' in sel) return put(tile, sel.eq, sel.slot);
+    if (sel && 'eq' in sel) { const { eq, slot } = sel; put(tile, eq, slot); filled = { eq, slot, at: performance.now() }; return; }
     sel = sel && sel.tile === tile ? null : { tile };
     draw(sel ? HELD : '');
   } else if (d.eq) {
     const slot = Number(d.slot);
-    const tile = wouldPut(d.eq, slot);
+    const tile = wouldPut(d.eq, slot), again = filled && filled.eq === d.eq && filled.slot === slot && !!state.slots[d.eq]![slot] && performance.now() - filled.at < 1500;
+    filled = null;
+    if (again) return;
     if (tile) put(tile, d.eq, slot);
     // Only one value can go back into a forge, so there is no need to choose the tile first.
     else if (isOutput(level, d.eq, slot) && !state.slots[d.eq]![slot]) {
@@ -506,7 +510,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
   letGo = { tile: g.tile, at: { ...g.at, size: HELD_SIZE } };
   const to = g.over?.dataset, { eq, slot } = g.from.dataset;
   if (!eq) {
-    if (to) put(g.tile, to.eq!, Number(to.slot), true);
+    if (to) put(g.tile, to.eq!, Number(to.slot));
   } else if (!to) lift(eq, Number(slot));
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
   letGo = null;

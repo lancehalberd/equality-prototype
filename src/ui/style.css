@@ -25,8 +25,9 @@ footer{background:var(--deep);padding:8px 16px 14px}
 #tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:54px;align-items:center}
 /* A hint, or why a move was refused, floats over the top of the map until the next move. */
 #over{position:relative;z-index:6}
-#tip{display:none;position:absolute;top:8px;left:8px;right:8px;width:fit-content;max-width:min(560px,calc(100% - 16px));margin:0 auto;padding:9px 14px;border-radius:9px;background:var(--glaze);color:var(--ink);line-height:1.35;box-shadow:0 4px 0 var(--shade)}
+#tip{display:none;position:absolute;top:8px;left:8px;right:8px;width:fit-content;max-width:min(560px,calc(100% - 16px));margin:0 auto;padding:9px 50px 9px 14px;min-height:46px;border-radius:9px;cursor:pointer;background:var(--glaze);color:var(--ink);line-height:1.35;box-shadow:0 4px 0 var(--shade)}
 #tip.answer:not(:empty){display:block;font-weight:600}
+#tip button{position:absolute;right:0;top:0;bottom:0;width:46px;display:grid;place-items:center}#tip svg{width:26px;height:26px;fill:#dde3f8;stroke:var(--ink);stroke-width:2.400;stroke-linecap:round}#tip button:hover circle{fill:#c3cdf2}#tip circle{stroke:none}#tip :focus-visible{outline-color:var(--crimson);outline-offset:-4px}
 #thumbs:empty{display:none}
 
 /* tiles */

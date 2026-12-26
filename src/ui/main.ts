@@ -54,6 +54,8 @@ function arrange() {
 arrange();
 PHONE.addEventListener('change', arrange);
 
+/** Round, so that it can't be taken for a times tile. A tap anywhere on the text works too. */
+const CLOSE = '<button type="button" aria-label="Dismiss"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14"/><path d="M9.500 9.500l9 9m0-9l-9 9"/></svg></button>';
 /** Whether the note is shown over the map: only for a hint that was asked for, or the reason a move was refused. */
 let telling = false;
 /** Redraws everything. The note says what happened, for screen readers and for agents that read the page. */
@@ -78,6 +80,7 @@ function draw(note = '', tell = false) {
   $('status').textContent = note;
   telling = tell && !!note;
   $('tip').textContent = telling ? note : history.length || read ? '' : level.intro;
+  if ($('tip').textContent) $('tip').insertAdjacentHTML('beforeend', CLOSE);
   $('tip').classList.toggle('answer', telling);
   preview();
 }
@@ -485,7 +488,7 @@ for (const box of [map, tray]) box.addEventListener('click', e => { if (skipClic
 
 // A click on anything but a tile or a space lets go of the selection. This runs before the click's own action.
 document.addEventListener('click', e => {
-  if (sel && !(e.target as Element).closest('[data-inv],[data-pick],[data-eq]')) { sel = null; draw(); }
+  if (sel && !(e.target as Element).closest('[data-inv],[data-pick],[data-eq],#tip')) { sel = null; draw(); }
 }, true);
 
 function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }

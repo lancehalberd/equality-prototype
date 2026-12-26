@@ -152,7 +152,7 @@ cursor:pointer}
 .clasp{position:absolute;left:50%;top:36px;width:18px;height:18px;margin-left:-9px;border-radius:4px 4px 9px 9px;background:var(--saffron);box-shadow:inset 0 0 0 3px #c98a0a;z-index:1}
 .chest .body{padding:14px 12px 2px}.chest .slot{background:#3a1809;box-shadow:inset 0 0 0 2px #d99a6c}
 .chest .slot.can{box-shadow:inset 0 0 0 3px var(--saffron)}.chest .slot.aim{box-shadow:inset 0 0 0 4px #fff}
-.chest .note{color:#ffe3cc;text-align:center}.empty{font-size:14px;font-weight:600}
+.chest .note{color:#ffe3cc;text-align:center}.empty{font-size:14px;font-weight:600;transition:opacity .2s}.empty.emptying{opacity:0;transition:none}
 .chest.open{background:var(--open)}.chest.open .lid{background:#084f40}
 
 /* stars, the lamps that hold them, and the chests they open */

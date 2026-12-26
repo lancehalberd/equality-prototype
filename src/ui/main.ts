@@ -15,7 +15,7 @@ import { load, store } from './save.ts';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const view = $('view'), board = $('board'), map = $('map'), tray = $('tray'), player = $('player'), dialog = $<HTMLDialogElement>('dialog');
 player.innerHTML = PLAYER;
-const flights = makeFlights(tray);
+const flights = makeFlights(tray, map);
 
 const save = load();
 let level: Level = WORLDS[0]!.floors[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null;
@@ -170,7 +170,7 @@ function incoming(after: State, before = state): Flight[] {
     if ('pick' in from) return [{ tile, from: floor(from.pick), earned }];
     if (!earned && letGo?.tile === tile) return [{ tile, from: letGo.at, earned }];
     const el = find(from);
-    return el ? [{ tile, from: middle(el), earned }] : [];
+    return el ? [{ tile, from: middle(el), earned, out: earned ? 'eq' in from ? from.eq : from.chest : undefined }] : [];
   });
 }
 

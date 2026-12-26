@@ -3,7 +3,7 @@ import type { Tile } from '../math/expr.ts';
 import { tileHtml } from './view.ts';
 
 export interface Point { x: number; y: number; size: number }
-export interface Flight { tile: Tile; from: Point; earned: boolean }
+export interface Flight { tile: Tile; from: Point; earned: boolean; /** The door or chest it came out of. */ out?: string }
 interface Flying extends Flight { el: HTMLElement; start: number; time: number }
 
 const GLOW = 1100;
@@ -14,11 +14,12 @@ const landed = new Map<Tile, number>();
 
 export const middle = (el: Element): Point => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, size: b.height }; };
 
-export function makeFlights(tray: HTMLElement) {
+export function makeFlights(tray: HTMLElement, map: HTMLElement) {
   const target = (t: Tile) => tray.querySelector<HTMLElement>(`[data-tile="${t}"]`);
 
-  /** Shows tiles still on their way as not there yet. Call this after every redraw of the tray. */
+  /** Shows tiles still on their way as not there yet, and chests as not yet empty. Call this after every redraw. */
   function mark() {
+    for (const el of map.querySelectorAll<HTMLElement>('[data-emptied]')) el.classList.toggle('emptying', flying.some(f => f.out === el.dataset.emptied));
     const now = performance.now();
     for (const el of tray.querySelectorAll<HTMLElement>('.tile')) {
       const t = el.dataset.tile!, badge = el.querySelector<HTMLElement>('.count');
@@ -47,7 +48,7 @@ export function makeFlights(tray: HTMLElement) {
     for (const f of [...flying]) {
       const el = target(f.tile);
       // Used before it landed.
-      if (!el) { f.el.remove(); flying = flying.filter(x => x !== f); continue; }
+      if (!el) { f.el.remove(); flying = flying.filter(x => x !== f); mark(); continue; }
       const p = Math.min(1, Math.max(0, (now - f.start) / f.time));
       if (p === 1) { land(f); continue; }
       const to = middle(el), q = p * p * (3 - 2 * p), size = f.from.size + (to.size - f.from.size) * q;

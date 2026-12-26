@@ -133,7 +133,7 @@ function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div c
 const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
 function chest(c: Ctx, b: Chest): string {
   const open = b.id in c.s.opened;
-  const inside = open ? '<span class="empty">Empty</span>' : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
+  const inside = open ? `<span class="empty" data-emptied="${b.id}">Empty</span>` : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
   const label = open ? 'Open chest, empty' : b.hidden ? 'Chest, contents unknown' : `Chest holding ${b.tiles.map(say).join(', ')}`;
   return `<div class="chest ${open ? 'open' : ''} ${b.riddle ? 'riddle' : ''}" data-id="${b.id}" role="group" aria-label="${label}"><div class="lid">${inside}</div>${open ? '' : '<span class="clasp"></span>'}
 <div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : b.riddle ? 'Riddle' : note(c, b.id))}</div></div>`;
@@ -160,7 +160,7 @@ function lamp(c: Ctx, id: string): string {
 }
 
 function starChest(c: Ctx, b: StarChest): string {
-  if (b.id in c.s.opened) return '<div class="starchest open" role="group" aria-label="Open star chest, empty"><div class="lid"><span class="empty">Empty</span></div><div class="price">Opened</div></div>';
+  if (b.id in c.s.opened) return `<div class="starchest open" role="group" aria-label="Open star chest, empty"><div class="lid"><span class="empty" data-emptied="${b.id}">Empty</span></div><div class="price">Opened</div></div>`;
   const have = c.s.inventory.filter(t => t === STAR).length, enough = have >= b.stars;
   const inside = b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
   return `<button type="button" class="starchest ${enough ? 'enough' : ''}" data-star="${b.id}" aria-label="Star chest holding ${b.hidden ? 'a surprise' : b.tiles.map(say).join(', ')}. Opens for ${b.stars} stars, you have ${have}">

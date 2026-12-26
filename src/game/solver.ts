@@ -3,19 +3,66 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import type { Tile } from '../math/expr.ts';
+import { tileKind, type Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
-import { check, type Side } from './equation.ts';
+import { check, type Equation, type Side } from './equation.ts';
 import { reachableRooms, standingRooms } from './access.ts';
 import { equationOf, equationIds, newState, pickUp, settle, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[] }
 
 const bag = (inv: Tile[]) => [...inv].sort().join(' ');
-const keyOf = (s: State) => `${s.at}|${bag(s.inventory)}|${s.picked.length}|${JSON.stringify(s.slots)}|${JSON.stringify(s.freeSide)}|${Object.keys(s.opened).sort()}`;
+
+/**
+ * Every way to fill some spaces of an equation so that it is solved, listing each set of
+ * tiles once: how they are arranged makes no difference to what the player can do next.
+ * Walks the row left to right and drops anything that stops reading as maths.
+ */
+export function answers(eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity): (Tile | null)[][] {
+  const out: (Tile | null)[][] = [], known = new Set<string>(), cur = [...row], left = new Map<Tile, number>();
+  for (const t of inv) left.set(t, (left.get(t) ?? 0) + 1);
+  const cells = eq.cells, free = new Set(open);
+  /** `starts`: at the start of a side or bracket, the only places a minus sign can lead. */
+  const rec = (n: number, wantsNumber: boolean, depth: number, starts = false) => {
+    if (out.length >= most) return;
+    if (n > 0 && (n === cells.length || cells[n]!.side !== cells[n - 1]!.side)) {
+      if (wantsNumber || depth) return;
+      if (n === cells.length) {
+        if (!open.some(i => cur[i])) return;
+        const bags = eq.sides.map(w => open.flatMap(i => (eq.slotSides[i] === w ? cur[i] ?? [] : [])).sort().join(' ')).join('|');
+        if (!known.has(bags) && check(eq, cur).solved) { known.add(bags); out.push([...cur]); }
+        return;
+      }
+      wantsNumber = starts = true;
+    }
+    const c = cells[n]!;
+    const use = (t: Tile) => {
+      if (wantsNumber) {
+        if (t === '(') rec(n + 1, true, depth + 1, true);
+        else if (t === '√' || (t === '−' && starts)) rec(n + 1, true, depth);
+        else if (tileKind(t) !== 'operator') rec(n + 1, false, depth);
+      } else if (t === ')') { if (depth) rec(n + 1, false, depth - 1); }
+      else if (t === '!') rec(n + 1, false, depth);
+      else if (tileKind(t) === 'operator' && t !== '(' && t !== '√') rec(n + 1, true, depth);
+    };
+    if ('fixed' in c) return use(c.fixed);
+    if (!free.has(c.slot)) { const t = cur[c.slot]; if (t) use(t); else rec(n + 1, wantsNumber, depth, starts); return; }
+    for (const [t, k] of left) if (k) { left.set(t, k - 1); cur[c.slot] = t; use(t); left.set(t, k); }
+    cur[c.slot] = null;
+    rec(n + 1, wantsNumber, depth, starts);
+  };
+  rec(0, true, 0, true);
+  return out;
+}
 
 export function solve(level: Level, limit = 200_000): Solution {
-  const ids = equationIds(level);
+  const ids = equationIds(level), eqs = new Map(ids.map(id => [id, equationOf(level, id)]));
+  const once = new Set([...level.doors.filter(d => d.stays).map(d => d.id), ...level.rooms.flatMap(x => x.chests ?? []).map(c => c.id)]);
+  const keyOf = (s: State) => {
+    let k = `${s.at}|${bag(s.inventory)}|${s.picked.length}|${Object.keys(s.opened).sort()}`;
+    for (const [id, { eq }] of eqs) for (const w of eq.sides) k += '|' + bag(s.slots[id]!.filter((t, i): t is Tile => !!t && eq.slotSides[i] === w));
+    return `${k}|${Object.values(s.freeSide).join()}`;
+  };
   const finishes = new Set<string>();
   const fills = new Map<string, (Tile | null)[][]>();
 
@@ -32,20 +79,8 @@ export function solve(level: Level, limit = 200_000): Solution {
     const k = `${id}|${row.join(',')}|${open}|${bag(inv)}`;
     const hit = fills.get(k);
     if (hit) return hit;
-    const { eq } = equationOf(level, id), out: (Tile | null)[][] = [], cur = [...row], known = new Set<string>();
-    const rec = (n: number, left: Tile[]) => {
-      if (n === open.length) {
-        if (!open.some(i => cur[i]) || !check(eq, cur).solved) return;
-        // Spaces can be left over, so the same answer can sit in several positions. Keep one.
-        const text = eq.cells.map(c => ('fixed' in c ? c.fixed : cur[c.slot] ?? '')).filter(Boolean).join(' ');
-        if (!known.has(text)) { known.add(text); out.push([...cur]); }
-        return;
-      }
-      for (const t of new Set(left)) { cur[open[n]!] = t; rec(n + 1, left.toSpliced(left.indexOf(t), 1)); }
-      cur[open[n]!] = null;
-      rec(n + 1, left);
-    };
-    rec(0, inv);
+    // Chests and gold doors return the tiles, so any one answer is as good as another.
+    const out = answers(eqs.get(id)!.eq, row, open, inv, once.has(id) ? 1 : Infinity);
     fills.set(k, out);
     return out;
   }
@@ -54,7 +89,7 @@ export function solve(level: Level, limit = 200_000): Solution {
     const near = reachableRooms(level, s);
     for (const id of ids) if (!(id in s.opened)) for (const at of standingRooms(level, id)) {
       if (!near.has(at)) continue;
-      const { eq, vault } = equationOf(level, id), row = s.slots[id]!;
+      const { eq, vault } = eqs.get(id)!, row = s.slots[id]!;
       const balanced = check(eq, row).solved;
       const sides: (Side | null)[] = vault ? (balanced ? ['L', 'R'] : [s.freeSide[id]!]) : [null];
       for (const side of sides) {

@@ -2,7 +2,7 @@
 import type { State } from '../game/rules.ts';
 
 /** `shapes` records what each level looked like when it was saved, so a redesigned level starts fresh. */
-export interface Save { shapes?: Record<string, string>; decimals?: boolean; where: string; done: string[]; states: Record<string, State> }
+export interface Save { shapes?: Record<string, string>; decimals?: boolean; /** Where the player was in each world. */ last?: Record<string, string>; where: string; done: string[]; states: Record<string, State> }
 const KEY = 'both-sides.v1';
 
 export function load(): Save {
@@ -10,6 +10,6 @@ export function load(): Save {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null;
     if (s && Array.isArray(s.done) && s.states) return s;
   } catch { /* unreadable or blocked: start fresh */ }
-  return { where: 'hub', done: [], states: {} };
+  return { where: 'p-hub', done: [], states: {} };
 }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* blocked */ } }

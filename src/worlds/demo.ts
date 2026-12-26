@@ -1,7 +1,7 @@
-/** Levels in the order they are met, then the hub that joins them. */
-import type { Level } from './types.ts';
+/** The original prototype: a quick tour of every mechanic, with roots, π and e. */
+import type { Level, World } from '../game/types.ts';
 
-export const LEVELS: Level[] = [
+const LEVELS: Level[] = [
   {
     id: 'borrowed', title: 'Borrowed tiles', reward: '4',
     intro: 'Click a tile to pick it up, then click a door’s blank space to place it. A true equation opens the door, and you can take your tiles back at any time.',
@@ -119,7 +119,7 @@ export const LEVELS: Level[] = [
   },
 ];
 
-export const HUB: Level = {
+const HUB: Level = {
   id: 'hub', title: 'The house',
   intro: 'Each archway leads to a level with its own clean set of tiles. Finish one to win a tile you keep here.',
   hint: 'The last door needs almost everything you can win. Its right side is a good clue to which tiles those are.',
@@ -139,9 +139,8 @@ export const HUB: Level = {
   ],
 };
 
-export const levelById = (id: string): Level => (id === 'hub' ? HUB : LEVELS.find(l => l.id === id)!);
-/** The hub as the solver sees it: every reward is a tile lying in the room that holds its level. */
-export const hubWithRewards = (): Level => ({
-  ...HUB,
-  rooms: HUB.rooms.map(r => ({ ...r, tiles: [...(r.tiles ?? []), ...(r.portals ?? []).map(p => levelById(p).reward!)] })),
-});
+export const DEMO: World = {
+  id: 'demo', name: 'Demo World',
+  about: 'A short tour of every mechanic, including powers, roots, π and e.',
+  hub: HUB, levels: LEVELS,
+};

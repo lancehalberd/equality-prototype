@@ -1,7 +1,7 @@
 /** Input, animation and moving between levels. */
 import type { Tile } from '../math/expr.ts';
 import type { Level } from '../game/types.ts';
-import { HUB, LEVELS, levelById } from '../game/levels.ts';
+import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
 import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, say, tileHtml, trayHtml, type Selection } from './view.ts';
@@ -12,7 +12,7 @@ const view = $('view'), board = $('board'), map = $('map'), tray = $('tray'), pl
 player.innerHTML = PLAYER;
 
 const save = load();
-let level: Level = HUB, state: State = newState(HUB), history: State[] = [], sel: Selection = null, zoomed = false;
+let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null, zoomed = false;
 
 /* ---------- drawing ---------- */
 
@@ -42,9 +42,10 @@ function draw(note = '') {
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
   map.dataset.level = level.id;
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
-  $('title').textContent = level.id === 'hub' ? 'Both Sides' : level.title;
+  $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
-  $('reset').hidden = level.id === 'hub';
+  $('reset').hidden = isHub(level);
+  document.body.dataset.world = worldOf(level.id).id;
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
 }
@@ -73,7 +74,7 @@ function glide(pts: { x: number; y: number }[]) {
 
 /** Everything about a level that a saved game depends on. */
 const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests]), l.doors]);
-function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); save.where = level.id; save.states[level.id] = state; store(save); }
+function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); (save.last ??= {})[worldOf(level.id).id] = level.id; save.where = level.id; save.states[level.id] = state; store(save); }
 
 /** Applies a list of rule moves as one step that Undo takes back together. */
 function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
@@ -173,8 +174,8 @@ function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slo
 function saved(l: Level): State | undefined {
   const old = save.states[l.id];
   if (!old || save.shapes?.[l.id] === shapeOf(l)) return old;
-  if (l.id !== 'hub') return undefined;
-  const s = newState(l, save.done.map(id => levelById(id).reward!));
+  if (!isHub(l)) return undefined;
+  const s = newState(l, worldOf(l.id).levels.filter(x => save.done.includes(x.id)).map(x => x.reward!));
   const been = l.doors.filter(d => d.stays && old.seen.includes(d.b)).map((d): [string, (Tile | null)[]] => [d.id, []]);
   return settle(l, { ...s, opened: Object.fromEntries(been) });
 }
@@ -182,7 +183,7 @@ function saved(l: Level): State | undefined {
 function enter(id: string, fresh = false) {
   level = levelById(id);
   const old = saved(level);
-  state = !fresh && old && (id === 'hub' || !isDone(level, old)) ? old : newState(level);
+  state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; zoomed = false;
   keep(); draw(); fit(); stand();
   const porch = porchSpot(level);
@@ -196,16 +197,17 @@ function leave() {
 function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open) dialog.showModal(); }
 
 function finish() {
-  if (level.id === 'hub') {
-    show('<h2>You’re out</h2><p>That was every rule in the prototype. A bigger house would carry on from here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
+  const { hub } = worldOf(level.id);
+  if (isHub(level)) {
+    show('<h2>You’re out</h2><p>That’s the last door in this world. The next zone would start here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
     return;
   }
   const first = !save.done.includes(level.id), r = level.reward!;
   if (first) {
-    const hub = saved(HUB) ?? newState(HUB);
+    const s = saved(hub) ?? newState(hub);
     save.done.push(level.id);
-    save.shapes!.hub = shapeOf(HUB);
-    save.states.hub = { ...hub, inventory: [...hub.inventory, r] };
+    save.shapes![hub.id] = shapeOf(hub);
+    save.states[hub.id] = { ...s, inventory: [...s.inventory, r] };
     store(save);
   }
   setTimeout(() => show(`<h2>Level complete</h2><p>${first ? `You won ${tileHtml(r, 'tabindex="-1"', say(r))} to use in the house.` : 'You already have the tile from this level.'}</p>
@@ -222,7 +224,8 @@ const RULES = `<h2>Rules</h2><ul>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
 <li>Numbers next to each other don’t join up: 1 and 2 never make 12.</li>
 <li>Decimals, at the top, shows what each side is worth right now.</li>
-<li>√ applies to the next number, then ^, then × and ÷, then + and −. Everything is exact.</li>
+<li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
+<li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
 
@@ -336,16 +339,28 @@ $('zoom').onclick = () => {
   if (zoomed) player.scrollIntoView({ block: 'center', inline: 'center' });
 };
 $('help').onclick = () => show(RULES);
-$('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${LEVELS.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
-<div class="acts"><button class="go" data-do="close">Close</button><button class="plain" data-do="wipe">Erase all progress</button></div>`);
+$('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
+<div class="acts"><button class="go" data-do="close">Close</button><button class="plain" data-do="wipe">Erase progress in this world</button></div>`);
+function chooseWorld() {
+  show(`<h2>Choose a world</h2>${WORLDS.map(w => {
+    const got = w.levels.filter(l => save.done.includes(l.id)).length;
+    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished` : 'Not started'}</span></button>`;
+  }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
+}
+$('worlds').onclick = chooseWorld;
 dialog.addEventListener('click', e => {
   const b = (e.target as Element).closest<HTMLElement>('button');
   const what = b?.dataset.do, id = b?.dataset.level;
   if (!what && !id) return;
   dialog.close();
   if (id) enter(id);
-  if (what === 'hub') enter('hub');
-  if (what === 'wipe') { save.done = []; save.states = {}; enter('hub', true); }
+  if (what === 'hub') enter(worldOf(level.id).hub.id);
+  if (what === 'wipe') {
+    const w = worldOf(level.id), ids = [w.hub, ...w.levels].map(l => l.id);
+    save.done = save.done.filter(x => !ids.includes(x));
+    for (const x of ids) delete save.states[x];
+    enter(w.hub.id, true);
+  }
 });
 document.addEventListener('keydown', e => {
   if (dialog.open) return;
@@ -355,4 +370,7 @@ document.addEventListener('keydown', e => {
 const watchSize = new ResizeObserver(fit);
 watchSize.observe(view);
 
-enter(levelById(save.where) ? save.where : 'hub');
+// Saves from before there were worlds have no `last`. They, and new players, get to pick.
+const unasked = !save.last;
+enter(exists(save.where) ? save.where : WORLDS[0]!.hub.id);
+if (unasked) chooseWorld();

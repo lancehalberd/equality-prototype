@@ -9,7 +9,7 @@ const differ = (a: string, b: string) => assert.ok(!equal(v(a), v(b)), `${a} ≠
 
 test('order of operations', () => {
   same('2 + 3 × 4', '14'); same('2 ^ 3 ^ 2', '512'); same('( 2 + 3 ) × 4', '20');
-  same('− 3 ^ 2', '− 9'); same('√ 9 ^ 2', '9'); same('2 × − 3', '− 6'); same('3 !', '6'); same('8 − 3 − 2', '3');
+  same('− 3 ^ 2', '− 9'); same('√ 9 ^ 2', '9'); same('2 × ( − 3 )', '− 6'); same('− 2 + 5', '3'); same('3 !', '6'); same('8 − 3 − 2', '3');
 });
 test('radicals are exact', () => {
   same('√ 8', '2 × √2'); same('√2 × √2', '2'); same('√ 18 × √2', '6'); same('2 ^ ( 1 ÷ 2 )', '√2');
@@ -21,7 +21,7 @@ test('π and e are exact', () => {
 });
 test('thirds do not drift', () => same('1 ÷ 3 + 1 ÷ 3 + 1 ÷ 3', '1'));
 test('nonsense is refused', () => {
-  for (const s of ['1 2', '+ 3', '3 +', '1 ÷ 0', '0 ^ 0', '√ ( 0 − 4 )', '√', '( 2', '2 π', '9 ^ 9 ^ 9', '99 !']) assert.throws(() => v(s), MathError, s);
+  for (const s of ['1 2', '− − 2', '3 − − 2', '2 × − 3', '+ 3', '3 +', '1 ÷ 0', '0 ^ 0', '√ ( 0 − 4 )', '√', '( 2', '2 π', '9 ^ 9 ^ 9', '99 !']) assert.throws(() => v(s), MathError, s);
 });
 test('short text', () => {
   assert.equal(format(v('√ 72')), '6√2'); assert.equal(format(v('9 × π + e')), '9π + e'); assert.equal(format(v('1 ÷ 2')), '1/2'); assert.equal(format(v('e ^ 5')), 'e⁵');

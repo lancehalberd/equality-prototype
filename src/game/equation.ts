@@ -1,34 +1,43 @@
 import { evaluate, type Tile } from '../math/expr.ts';
-import { equal, format, MathError, type Value } from '../math/value.ts';
+import { equal, format, less, MathError, type Value } from '../math/value.ts';
 
-export type Side = 'L' | 'R';
+/** Left, right, and the middle of a pinch such as "3 < _ _ _ < 4". */
+export type Side = 'L' | 'M' | 'R';
+export type Relation = '=' | '<' | '>';
 export type Cell = { side: Side; fixed: Tile } | { side: Side; slot: number; initial: Tile | null };
-export interface Equation { cells: Cell[]; slotSides: Side[]; initial: (Tile | null)[] }
+export interface Equation {
+  cells: Cell[]; slotSides: Side[]; initial: (Tile | null)[];
+  /** The sides from left to right, and the sign between each and the next. */
+  sides: Side[]; relations: Relation[];
+}
 
-const cache = new Map<string, Equation>();
+const parsed = new Map<string, Equation>();
 
 export function parseEquation(text: string): Equation {
-  const hit = cache.get(text);
+  const hit = parsed.get(text);
   if (hit) return hit;
+  const words = text.trim().split(/\s+/), isSign = (w: string): w is Relation => w === '=' || w === '<' || w === '>';
+  const relations = words.filter(isSign);
+  if (relations.length < 1 || relations.length > 2) throw new Error(`Needs one or two signs: "${text}"`);
+  const sides: Side[] = relations.length === 1 ? ['L', 'R'] : ['L', 'M', 'R'];
   const cells: Cell[] = [], slotSides: Side[] = [], initial: (Tile | null)[] = [];
-  let side: Side = 'L';
-  for (const tok of text.trim().split(/\s+/)) {
-    if (tok === '=') { if (side === 'R') throw new Error(`Two = signs in "${text}"`); side = 'R'; continue; }
-    const held = /^\[(.+)\]$/.exec(tok)?.[1] ?? null;
-    if (tok === '_' || held) {
+  let at = 0;
+  for (const w of words) {
+    if (isSign(w)) { at++; continue; }
+    const side = sides[at]!, held = /^\[(.+)\]$/.exec(w)?.[1] ?? null;
+    if (w === '_' || held) {
       cells.push({ side, slot: slotSides.length, initial: held });
       slotSides.push(side); initial.push(held);
-    } else cells.push({ side, fixed: tok });
+    } else cells.push({ side, fixed: w });
   }
-  if (side === 'L') throw new Error(`No = sign in "${text}"`);
-  const eq = { cells, slotSides, initial };
-  cache.set(text, eq);
+  const eq = { cells, slotSides, initial, sides, relations };
+  parsed.set(text, eq);
   return eq;
 }
 
 /** `full` means no blank spaces are left on that side. A side can have a value without being full. */
 export interface SideResult { full: boolean; value?: Value; text?: string; error?: string }
-export interface Result { L: SideResult; R: SideResult; solved: boolean }
+export interface Result { of: Partial<Record<Side, SideResult>>; solved: boolean; /** The first sign that isn't true. */ wrong?: number }
 
 /** Blank spaces are skipped, so a shorter answer than the spaces allow is fine. */
 function readSide(eq: Equation, slots: readonly (Tile | null)[], side: Side): SideResult {
@@ -48,7 +57,21 @@ function readSide(eq: Equation, slots: readonly (Tile | null)[], side: Side): Si
   }
 }
 
+const results = new WeakMap<Equation, Map<string, Result>>();
+
 export function check(eq: Equation, slots: readonly (Tile | null)[]): Result {
-  const L = readSide(eq, slots, 'L'), R = readSide(eq, slots, 'R');
-  return { L, R, solved: !!L.value && !!R.value && equal(L.value, R.value) };
+  let known = results.get(eq);
+  if (!known) results.set(eq, known = new Map());
+  const key = slots.join(' ');
+  const hit = known.get(key);
+  if (hit) return hit;
+  const of = Object.fromEntries(eq.sides.map(w => [w, readSide(eq, slots, w)])) as Record<Side, SideResult>;
+  const wrong = eq.relations.findIndex((sign, i) => {
+    const a = of[eq.sides[i]!].value, b = of[eq.sides[i + 1]!].value;
+    return !a || !b || !(sign === '=' ? equal(a, b) : sign === '<' ? less(a, b) : less(b, a));
+  });
+  const r: Result = wrong < 0 ? { of, solved: true } : { of, solved: false, wrong };
+  if (known.size > 20_000) known.clear();
+  known.set(key, r);
+  return r;
 }

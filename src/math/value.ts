@@ -161,6 +161,13 @@ export function equal(a: Value, b: Value): boolean {
   return Math.abs(a.num - b.num) <= 1e-11 * Math.max(1, Math.abs(a.num));
 }
 
+/** Whether a is smaller than b. Exact for fractions; otherwise equality is exact and the order is numeric. */
+export function less(a: Value, b: Value): boolean {
+  if (equal(a, b)) return false;
+  const x = asRational(a), y = asRational(b);
+  return x && y ? x.n * y.d < y.n * x.d : a.num < b.num;
+}
+
 const SUP: Record<string, string> = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
 
 /** The value as a decimal: whole numbers as they are, anything else to six digits. */

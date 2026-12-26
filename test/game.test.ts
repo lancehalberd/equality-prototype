@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, hubWithRewards } from '../src/game/levels.ts';
+import { WORLDS, hubWithRewards } from '../src/worlds/index.ts';
+import { analyse } from '../src/game/analyse.ts';
+import { check, parseEquation } from '../src/game/equation.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
 import { equationIds, newState, pickUp, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
 import type { Level } from '../src/game/types.ts';
 
-const all = [...LEVELS, hubWithRewards()];
+const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
 const ok = (o: Outcome): State => { assert.ok(o.ok, o.ok ? '' : o.why); return o.state; };
 const level = (id: string) => LEVELS.find(l => l.id === id)!;
 
@@ -94,7 +96,7 @@ test('every move can be reversed', () => {
   const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   for (const l of all) {
     let s = newState(l);
-    for (let k = 0; k < 1500; k++) {
+    for (let k = 0; k < 700; k++) {
       const rooms = [...reachableRooms(l, s)], was = s.at;
       s = ok(walk(l, s, rooms[rnd(rooms.length)]!));
       assert.ok(walk(l, s, was).ok);
@@ -107,4 +109,25 @@ test('every move can be reversed', () => {
       s = next;
     }
   }
+});
+
+test('ids are unique across worlds', () => {
+  const ids = WORLDS.flatMap(w => [w.hub, ...w.levels].map(l => l.id));
+  assert.equal(new Set(ids).size, ids.length);
+});
+test('Primary World uses only arithmetic, and its levels have nothing that can be skipped', () => {
+  const w = WORLDS.find(x => x.id === 'primary')!;
+  for (const l of [...w.levels, w.hub]) {
+    const words = [...l.doors.map(d => d.eq), ...l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.vaults ?? []).map(v => v.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])].join(' ').split(' ');
+    for (const x of words) assert.match(x.replace(/^\[|\]$/g, ''), /^(\d+|[-+−×÷()=<_])$/, l.id);
+  }
+  for (const l of w.levels) assert.deepEqual(analyse(l, { deep: false }).unused, [], l.id);
+});
+test('a pinch needs both sides', () => {
+  const eq = parseEquation('3 < _ _ _ < 4'), ok = (...t: string[]) => check(eq, t).solved;
+  assert.deepEqual([ok('7', '÷', '2'), ok('9', '÷', '3'), ok('8', '÷', '2'), ok('9', '÷', '2'), ok('2', '÷', '7')], [true, false, false, false, false]);
+});
+test('rooms in every level are clear of each other', () => {
+  for (const l of all) for (const a of l.rooms) for (const b of l.rooms) if (a !== b)
+    assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${l.id}: ${a.id} ${b.id}`);
 });

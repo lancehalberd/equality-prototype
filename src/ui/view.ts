@@ -2,17 +2,17 @@
 import { tileKind, type Tile } from '../math/expr.ts';
 import type { Chest, Door, Level, Room } from '../game/types.ts';
 import { formatDecimal } from '../math/value.ts';
-import { type Cell, check, type Side, type SideResult } from '../game/equation.ts';
+import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
 import { equationOf, isOpen, lockedReason, result, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
-import { levelById, LEVELS } from '../game/levels.ts';
+import { isHub, levelById, worldOf } from '../worlds/index.ts';
 
 /** `from` is the equation a held tile was just taken out of, if any. */
 export type Selection = { tile: Tile; from?: string } | { eq: string; slot: number } | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t);
-const NAMES: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '!': 'factorial', 'π': 'pi' };
+const NAMES: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
 export const say = (t: Tile) => NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t);
 
 export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
@@ -23,7 +23,7 @@ const STAIRS = '<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28
 export const PLAYER = '<svg viewBox="0 0 46 62" aria-hidden="true"><ellipse cx="23" cy="56" rx="17" ry="5" fill="#0b154866"/><path d="M8 54q0-26 15-26t15 26q-15 5-30 0z" fill="#0b6b56"/><path d="M23 28q15 0 15 26-6 2-11 2.400 4-16-4-28.400z" fill="#084f40"/><path d="M16 41h14M16 47h14" stroke="#ffc933" stroke-width="3.500" stroke-linecap="round"/><circle cx="23" cy="20" r="12" fill="#ffd9b8"/><path d="M10 19Q9 5 23 5t13 14q-6-6-13-5.500T10 19z" fill="#43163f"/><circle cx="19" cy="21" r="1.800" fill="#1a2a78"/><circle cx="28" cy="21" r="1.800" fill="#1a2a78"/><path d="M20 26q3.500 2.500 7 0" fill="none" stroke="#1a2a78" stroke-width="1.600" stroke-linecap="round"/></svg>';
 
 function arch(id: string, done: boolean): string {
-  const l = levelById(id), n = LEVELS.indexOf(l) + 1, r = l.reward!;
+  const l = levelById(id), n = worldOf(id).levels.indexOf(l) + 1, r = l.reward!;
   const shown = done || !l.surprise;
   const kind = tileKind(r), fill = !shown ? '#7f92e6' : kind === 'operator' ? '#ffc933' : kind === 'constant' ? '#cf2440' : '#fffdf6';
   const ink = shown && kind === 'constant' ? '#fff' : '#1a2a78';
@@ -50,39 +50,38 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
   }).join('');
 }
 
-const sideText = (r: SideResult) => r.text ?? '';
-function note(L: SideResult, R: SideResult): string {
-  if (!L.full || !R.full) return '';
-  return L.error ?? R.error ?? `${sideText(L)} is not ${sideText(R)}`;
+const sideText = (r?: SideResult) => r?.text ?? '';
+const SIGN = { '=': ['=', 'is not'], '<': ['&lt;', 'is not less than'], '>': ['&gt;', 'is not more than'] } as const;
+/** What is wrong with an equation whose spaces are all in use. */
+function note(eq: Equation, r: Result): string {
+  const all = eq.sides.map(w => r.of[w]!);
+  if (r.solved || all.some(x => !x.full)) return '';
+  const i = r.wrong!, a = all[i]!, b = all[i + 1]!;
+  return a.error ?? b.error ?? `${sideText(a)} ${SIGN[eq.relations[i]!][1]} ${sideText(b)}`;
 }
 
-/** The current value of each side as a decimal, or a dash when it has none yet. */
-function decimals(c: Ctx, id: string): Record<Side, string> {
+/** The current value of a side as a decimal, or a dash when it has none yet. */
+const decimal = (x?: SideResult) => `<span class="dec">${x?.value ? formatDecimal(x.value) : '–'}</span>`;
+function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div class="row">${html}</div>`): string {
   const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!);
-  const text = (x: SideResult) => `<span class="dec">${x.value ? formatDecimal(x.value) : '–'}</span>`;
-  return { L: text(r.L), R: text(r.R) };
+  return `<div class="row both">${eq.sides.map((w, i) => `${i ? `<span class="fix">${SIGN[eq.relations[i - 1]!][0]}</span>` : ''}
+<div class="half">${wrap(w, cells(c, id, eq.cells.filter(x => x.side === w)))}${c.decimals ? decimal(r.of[w]) : ''}</div>`).join('')}</div>`;
 }
-const sidesHtml = (c: Ctx, id: string) => {
-  const { eq } = equationOf(c.level, id), dec = c.decimals ? decimals(c, id) : null;
-  const side = (w: Side) => `<div class="half"><div class="row">${cells(c, id, eq.cells.filter(x => x.side === w))}</div>${dec ? dec[w] : ''}</div>`;
-  return `<div class="row both">${side('L')}<span class="fix">=</span>${side('R')}</div>`;
-};
 /** The line under an equation. The decimal values take its place when they are switched on. */
 const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
 function chest(c: Ctx, b: Chest): string {
-  const open = b.id in c.s.opened, r = result(c.level, c.s, b.id);
+  const open = b.id in c.s.opened, { eq } = equationOf(c.level, b.id);
   const inside = open ? '<span class="empty">Empty</span>' : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
   const label = open ? 'Open chest, empty' : b.hidden ? 'Chest, contents unknown' : `Chest holding ${b.tiles.map(say).join(', ')}`;
   return `<div class="chest ${open ? 'open' : ''}" data-id="${b.id}" role="group" aria-label="${label}"><div class="lid">${inside}</div>${open ? '' : '<span class="clasp"></span>'}
-<div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : note(r.L, r.R))}</div></div>`;
+<div class="body">${sidesHtml(c, b.id)}${noteHtml(c, open ? 'Opened' : note(eq, result(c.level, c.s, b.id)))}</div></div>`;
 }
 
 function vault(c: Ctx, id: string): string {
   const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id), free = c.s.freeSide[id];
-  const dec = c.decimals ? decimals(c, id) : null;
-  const side = (w: Side) => `<div class="half"><div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${cells(c, id, eq.cells.filter(x => x.side === w))}</div>${dec ? dec[w] : ''}</div>`;
-  const text = r.solved ? 'Equal: take from either side' : note(r.L, r.R) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(free === 'L' ? r.R : r.L)} to unlock the other`;
-  return `<div class="vault" data-id="${id}"><div class="row both">${side('L')}<span class="fix">=</span>${side('R')}</div>${noteHtml(c, text)}</div>`;
+  const wrap = (w: Side, html: string) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${html}</div>`;
+  const text = r.solved ? 'Equal: take from either side' : note(eq, r) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
+  return `<div class="vault" data-id="${id}">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
 }
 
 interface Spot { x: number; y: number; vertical: boolean; way: [number, number, number, number] }
@@ -104,9 +103,9 @@ function door(c: Ctx, d: Door): string {
   const arrows = [first ? lo : hi, ...(d.twoWay ? [first ? hi : lo] : [])];
   // A door carried over from an older save is open, but how it was solved isn't known.
   const unknown = !!c.s.opened[d.id]?.every(t => !t);
-  const r = result(c.level, c.s, d.id);
+  const wrong = note(equationOf(c.level, d.id).eq, result(c.level, c.s, d.id));
   return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
-${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : note(r.L, r.R) || (d.stays ? 'Solve once' : 'Closed'))}</div>`;
+${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.stays ? 'Solve once' : 'Closed'))}</div>`;
 }
 
 function room(c: Ctx, r: Room, near: Set<string>): string {
@@ -117,12 +116,12 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
 ${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
-${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${c.level.id === 'hub' ? 'The way out' : 'Finish'}</button>` : ''}</div>`;
+${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : 'Finish'}</button>` : ''}</div>`;
 }
 
 /** The doorway back to the hub, on the outside wall of the start room, level with where the player stands. */
 export function porchSpot(level: Level): { x: number; y: number; w: number; h: number } | null {
-  if (level.id === 'hub') return null;
+  if (isHub(level)) return null;
   const r = level.rooms.find(x => x.id === level.start)!, w = 72, h = 92;
   return { x: level.entrance === 'right' ? r.x + r.w : r.x - w, y: r.y + r.h - h, w, h };
 }

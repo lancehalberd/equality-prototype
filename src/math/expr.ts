@@ -23,7 +23,7 @@ export function tileValue(t: Tile): Value {
 
 /**
  * Order of operations, tightest first: ! then √ then ^ (right to left) then
- * a leading − then × ÷ then + −. Neighbouring numbers never join: 1 next to 2 is not 12.
+ * × ÷ then + − (including a leading −). Neighbouring numbers never join: 1 next to 2 is not 12.
  */
 export function evaluate(tiles: readonly Tile[]): Value {
   let i = 0;
@@ -31,19 +31,22 @@ export function evaluate(tiles: readonly Tile[]): Value {
   const isNum = (t: Tile | undefined) => t !== undefined && tileKind(t) !== 'operator';
 
   function sum(): Value {
+    // As in a textbook, a minus sign can only lead at the very start or just inside brackets.
+    const negative = peek() === '−';
+    if (negative) i++;
     let v = product();
+    if (negative) v = neg(v);
     for (let t = peek(); t === '+' || t === '−'; t = peek()) { i++; const r = product(); v = t === '+' ? add(v, r) : sub(v, r); }
     return v;
   }
   function product(): Value {
-    let v = signed();
-    for (let t = peek(); t === '×' || t === '÷'; t = peek()) { i++; const r = signed(); v = t === '×' ? mul(v, r) : div(v, r); }
+    let v = power();
+    for (let t = peek(); t === '×' || t === '÷'; t = peek()) { i++; const r = power(); v = t === '×' ? mul(v, r) : div(v, r); }
     return v;
   }
-  function signed(): Value {
-    if (peek() === '−') { i++; return neg(signed()); }
+  function power(): Value {
     const base = root();
-    if (peek() === '^') { i++; return pow(base, signed()); }
+    if (peek() === '^') { i++; return pow(base, power()); }
     return base;
   }
   function root(): Value {

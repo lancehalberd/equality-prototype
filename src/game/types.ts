@@ -6,6 +6,7 @@ import type { Tile } from '../math/expr.ts';
  *   [12]  a space that starts with a tile the player can win
  *   12    a carved tile that never moves
  * For example "_ _ 3 = 21", or "[π] × 9 = π × _ ^ _".
+ * Doors and chests can also use < and >, once or as a pinch: "3 < _ _ _ < 4".
  */
 export type EquationText = string;
 
@@ -66,4 +67,13 @@ export interface Level {
   reward?: Tile;
   /** Hide the reward until the level is finished. */
   surprise?: boolean;
+}
+
+/** A hub and the levels inside it. */
+export interface World {
+  id: string;
+  name: string;
+  about: string;
+  hub: Level;
+  levels: Level[];
 }

@@ -1,6 +1,6 @@
 /** Input, animation and moving between levels. */
 import type { Tile } from '../math/expr.ts';
-import type { Level } from '../game/types.ts';
+import type { Level, World } from '../game/types.ts';
 import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
 import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
@@ -340,11 +340,26 @@ $('zoom').onclick = () => {
 };
 $('help').onclick = () => show(RULES);
 $('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
-<div class="acts"><button class="go" data-do="close">Close</button><button class="plain" data-do="wipe">Erase progress in this world</button></div>`);
+<div class="acts"><button class="go" data-do="close">Close</button></div>`);
+const idsIn = (w: World) => [w.hub, ...w.levels].map(l => l.id);
+const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || save.states[id]?.picked.length);
+function askReset(id: string) {
+  const w = WORLDS.find(x => x.id === id)!;
+  show(`<h2>Reset ${w.name}?</h2><p>This erases every finished level, every tile you’ve won and anything in progress in ${w.name}. It can’t be undone. Your other worlds aren’t affected.</p>
+<div class="acts"><button class="go" data-do="worlds">Keep my progress</button><button class="plain" data-do="wipe" data-world="${id}">Reset ${w.name}</button></div>`);
+}
+function resetWorld(id: string) {
+  const w = WORLDS.find(x => x.id === id)!, ids = idsIn(w);
+  save.done = save.done.filter(x => !ids.includes(x));
+  for (const x of ids) delete save.states[x];
+  delete save.last?.[id];
+  if (worldOf(level.id) === w) enter(w.hub.id, true); else store(save);
+}
+
 function chooseWorld() {
   show(`<h2>Choose a world</h2>${WORLDS.map(w => {
     const got = w.levels.filter(l => save.done.includes(l.id)).length;
-    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished` : 'Not started'}</span></button>`;
+    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
   }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
 }
 $('worlds').onclick = chooseWorld;
@@ -355,12 +370,9 @@ dialog.addEventListener('click', e => {
   dialog.close();
   if (id) enter(id);
   if (what === 'hub') enter(worldOf(level.id).hub.id);
-  if (what === 'wipe') {
-    const w = worldOf(level.id), ids = [w.hub, ...w.levels].map(l => l.id);
-    save.done = save.done.filter(x => !ids.includes(x));
-    for (const x of ids) delete save.states[x];
-    enter(w.hub.id, true);
-  }
+  if (what === 'reset') askReset(b!.dataset.world!);
+  if (what === 'wipe') { resetWorld(b!.dataset.world!); chooseWorld(); }
+  if (what === 'worlds') chooseWorld();
 });
 document.addEventListener('keydown', e => {
   if (dialog.open) return;

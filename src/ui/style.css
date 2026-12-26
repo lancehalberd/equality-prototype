@@ -198,6 +198,14 @@ dialog .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .pick{display:block;width:100%;text-align:left;padding:10px 12px;min-height:44px;border-radius:8px;font-weight:600}.pick:hover{background:#e6eafb}
 .world{padding:14px 16px;margin-bottom:10px;box-shadow:inset 0 0 0 2px var(--ink)}.world b{font:700 22px/1.2 Literata,Georgia,serif;display:block}.world span{display:block;font-weight:400}.reset{display:block;min-height:44px;margin:-6px 0 12px auto;padding:0 12px;font-weight:600;text-decoration:underline;color:#a81530}
 .world .got{font-weight:700;margin-top:4px}
+.trophy{display:block;width:92px;height:92px;background:center/contain no-repeat}
+.trophy.taken,.trophy.missing{filter:brightness(0);opacity:.16}
+.world{position:relative;padding-right:104px}.world .trophy{position:absolute;right:12px;top:50%;width:80px;height:80px;margin-top:-40px}
+.congrats{text-align:center}.congrats .acts{justify-content:center}.congrats .won{font:700 24px/1.2 Literata,Georgia,serif}
+.shine{position:relative;width:min(240px,46vh);margin:0 auto 12px;aspect-ratio:1;display:grid;place-items:center}
+.shine:before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#ffc933 0 15deg,#ffe9a8 15deg 30deg);mask:radial-gradient(closest-side,#000 55%,#0000);animation:turn 24s linear infinite}
+.trophy.big{position:relative;width:84%;height:84%;animation:won .7s cubic-bezier(.3,1.6,.5,1)}
+@keyframes turn{to{transform:rotate(1turn)}}@keyframes won{0%{transform:translateY(40px) scale(.3);opacity:0}}
 dialog :focus-visible{outline-color:var(--crimson)}
 .plain{min-height:44px;padding:0 16px;font-weight:600;border-radius:8px;box-shadow:inset 0 0 0 2px var(--ink)}
 #menu{display:none}
@@ -220,5 +228,5 @@ footer{padding:10px;display:flex;gap:10px;align-items:flex-end}#tray{flex:1;gap:
 body{display:grid;grid-template:auto 1fr/1fr 168px}header{grid-column:1/-1}#over,main{grid-area:2/1}#over{align-self:start}
 footer{flex-direction:column;align-items:stretch;min-height:0}#tray{align-self:auto;overflow:auto;align-content:safe center;padding:10px 0}#tray .tile{height:44px;min-width:44px;padding:0 4px}#thumbs{grid-template-columns:1fr 1fr}#thumbs button{min-width:0}
 }
-@media(prefers-reduced-motion:reduce){.pop,.struck,.count.fewer{animation:none}}
+@media(prefers-reduced-motion:reduce){.shine:before,.trophy.big,.pop,.struck,.count.fewer{animation:none}}
 @media(max-width:380px){h1{font-size:18px}}

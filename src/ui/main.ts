@@ -2,6 +2,7 @@
 import { STAR, type Tile } from '../math/expr.ts';
 import { format } from '../math/value.ts';
 import type { Floor, Level, World } from '../game/types.ts';
+import { trophyHtml } from './trophies.ts';
 import { exists, floorOf, isHub, levelById, levelsOf, nextFloor, WORLDS, worldOf } from '../worlds/index.ts';
 import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
 import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, result, settle, settles, shift, starsWon, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
@@ -316,8 +317,9 @@ function finish() {
     const up = nextFloor(level.id, 1);
     // Coming back down is just as easy, so there is nothing to confirm. The walk to the stairs is seen first.
     if (up) { const from = level.id; setTimeout(() => { if (level.id === from && isDone(level, state)) enter(up.hub.id); }, 500); return; }
-    if (nextFloor(level.id, -1)) { show('<h2>You reached the top</h2><p>That’s the last floor for now.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>'); return; }
-    show('<h2>You’re out</h2><p>That’s the last door in this world. The next zone would start here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
+    // The trophy is seen being reached before it is taken.
+    const from = level.id;
+    setTimeout(() => { if (level.id === from) { draw(); congratulate(worldOf(from)); } }, 550);
     return;
   }
   const first = !save.done.includes(level.id);
@@ -343,6 +345,15 @@ function finish() {
   const r = level.reward!;
   setTimeout(() => show(`<h2>Level complete</h2><p>${first ? `You won ${tileHtml(r, 'tabindex="-1"', say(r))} to use in the house.` : 'You already have the tile from this level.'}</p>
 <div class="acts"><button class="go" data-do="hub">Back to the house</button></div>`), 550);
+}
+
+function congratulate(w: World) {
+  const all = levelsOf(w), left = all.length - all.filter(l => save.done.includes(l.id)).length;
+  const most = all.reduce((n, l) => n + (givesStars(l) ? mostStars(l) : 0), 0), got = all.reduce((n, l) => n + (save.stars?.[l.id] ?? 0), 0);
+  const more = [left && `${left} ${left === 1 ? 'level' : 'levels'}`, most > got && `${most - got} ${most - got === 1 ? 'star' : 'stars'}`].filter(Boolean).join(' and ');
+  show(`<div class="congrats"><h2>Congratulations!</h2><div class="shine">${trophyHtml(w, 'big')}</div><p class="won">${w.trophy}</p>
+<p>You finished ${w.name}${most ? ` with ${got} of its ${most} stars` : ''}.</p><p>${more ? `${more} still to find, if you want ${left + most - got === 1 ? 'it' : 'them'}.` : 'There is nothing left to find here. You did it all!'}</p>
+<div class="acts"><button class="go" data-do="close">Keep exploring</button><button class="plain" data-do="worlds">Choose a world</button></div></div>`);
 }
 
 const RULES = `<h2>Rules</h2><ul>
@@ -550,6 +561,8 @@ const idsIn = (w: World) => w.floors.flatMap(f => [f.hub, ...f.levels]).map(l =>
 /** Whether anything in a level has been moved or opened since it was first entered. */
 const touched = (id: string) => { const s = save.states[id]; return !!s && (Object.keys(s.opened).length > 0 || JSON.stringify(s.slots) !== JSON.stringify(newState(levelById(id)).slots)); };
 const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || touched(id));
+/** The last floor's hub is done once its trophy has been reached. */
+const finished = (w: World) => save.done.includes(w.floors.at(-1)!.hub.id);
 function askReset(id: string) {
   const w = WORLDS.find(x => x.id === id)!;
   show(`<h2>Reset ${w.name}?</h2><p>This erases every finished level, every tile you’ve won and anything in progress in ${w.name}. It can’t be undone. Your other worlds aren’t affected.</p>
@@ -568,7 +581,7 @@ const stars = (w: World) => (givesStars(levelsOf(w)[0]!) ? `, ${levelsOf(w).redu
 function chooseWorld() {
   show(`<h2>Choose a world</h2>${WORLDS.map(w => {
     const got = levelsOf(w).filter(l => save.done.includes(l.id)).length;
-    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.floors[0]!.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${levelsOf(w).length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
+    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.floors[0]!.hub.id}">${trophyHtml(w, finished(w) ? 'won' : 'missing')}<b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${levelsOf(w).length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span>${finished(w) ? `<span class="got">${w.trophy}</span>` : ''}</button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
   }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
 }
 $('worlds').onclick = chooseWorld;

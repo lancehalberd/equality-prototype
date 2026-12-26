@@ -5,7 +5,7 @@ import { watch } from 'node:fs';
 import { createServer } from 'node:http';
 
 async function make() {
-  const js = await build({ entryPoints: ['src/ui/main.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8' });
+  const js = await build({ entryPoints: ['src/ui/main.ts'], bundle: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8', loader: { '.webp': 'dataurl' } });
   const page = await readFile('src/ui/index.html', 'utf8'), css = await readFile('src/ui/style.css', 'utf8');
   const html = page.replace('/*STYLE*/', () => css).replace('/*SCRIPT*/', () => js.outputFiles[0].text.replaceAll('</script', '<\\/script'));
   await mkdir('dist', { recursive: true });

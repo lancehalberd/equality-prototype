@@ -206,5 +206,6 @@ const floor = (hub: LevelPlan, levels: LevelPlan[]) => ({ hub: arrange(hub), lev
 export const TOWER: World = {
   id: 'tower', name: 'Primary Tower',
   about: 'Start here. Three floors joined by stairs, from + and − up to division, inequalities and a forge.',
+  trophy: 'Golden Tower Trophy',
   floors: [floor(FIRST_HUB, FIRST), floor(SECOND_HUB, SECOND), floor(THIRD_HUB, THIRD)],
 };

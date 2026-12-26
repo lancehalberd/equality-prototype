@@ -116,5 +116,7 @@ export interface World {
   id: string;
   name: string;
   about: string;
+  /** What finishing the world wins. Its picture is in src/ui/trophies.ts. */
+  trophy: string;
   floors: Floor[];
 }

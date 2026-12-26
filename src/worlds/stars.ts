@@ -192,5 +192,6 @@ const HUB: LevelPlan = {
 export const STARS: World = {
   id: 'stars', name: 'Star World',
   about: 'An experiment. Seven levels with extra stars to go after, four with picture riddles, three with a tile forge, and a hub that doesn’t need them all.',
+  trophy: 'Golden Star Trophy',
   floors: [{ hub: arrange(HUB), levels: LEVELS.map(arrange) }],
 };

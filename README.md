@@ -102,6 +102,9 @@ A world is a list of `floors`, each a hub with its own levels, tiles and stars. 
 room of a hub opens the next floor for good. Give that room's door `stays: true`. Worlds with more than one
 floor get a floor switcher, and stairs down in place of the way out of the start room.
 
+The `goal` room of the last hub holds the world's `trophy`. Reaching it opens the congratulations page, and the trophy then
+shows beside the world in the Worlds list. A new world needs a picture in `src/ui/trophies/`, listed in `src/ui/trophies.ts`.
+
 Primary Tower keeps to these rules, and tests check them: each floor adds operators to the one below, has
 one riddle level, and can be finished without that riddle and any other level (any other two above floor 1).
 The riddle has a room to itself off the first room, marked `bonus: true` for a look of its own, behind a door with more

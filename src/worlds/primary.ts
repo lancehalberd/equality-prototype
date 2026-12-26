@@ -181,5 +181,6 @@ const HUB: LevelPlan = {
 export const PRIMARY: World = {
   id: 'primary', name: 'Primary World',
   about: 'Twelve levels and a hub, using only + − × ÷, brackets and inequalities.',
+  trophy: 'Golden Primary Trophy',
   floors: [{ hub: arrange(HUB), levels: LEVELS.map(arrange) }],
 };

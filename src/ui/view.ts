@@ -9,6 +9,7 @@ import { type Cell, check, type Equation, type Result, type Side, type SideResul
 import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, starsWon, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
+import { trophyHtml } from './trophies.ts';
 
 export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
 
@@ -215,7 +216,15 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
 ${r.clues ? at('clues', `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>`) : ''}
 ${each(r.chests, b => b.id, b => chest(c, b))}${each(r.vaults, v => v.id, v => vault(c, v.id))}${each(r.lamps, v => v.id, v => lamp(c, v.id))}${each(r.forges, v => v.id, v => forge(c, v.id))}
 ${each(r.portals, p => p, p => arch(p, c.done.includes(p), c.stars[p] ?? 0))}${each(r.starChests, b => b.id, b => starChest(c, b))}
-${r.goal ? at('goal', `<button type="button" class="goal" data-room="${r.id}">${isHub(c.level) && nextFloor(c.level.id, 1) ? STEPS : STAIRS}${isHub(c.level) ? (nextFloor(c.level.id, 1) ? 'Stairs up' : 'The way out') : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>`) : ''}</div>`;
+${r.goal ? at('goal', goal(c, r.id)) : ''}</div>`;
+}
+/** What waits in the last room: the end of a level, the stairs to the next floor, or the world's trophy. */
+function goal(c: Ctx, room: string): string {
+  const button = (inside: string, label = '') => `<button type="button" class="goal" data-room="${room}"${label && ` aria-label="${label}"`}>${inside}</button>`;
+  if (!isHub(c.level)) return button(`${STAIRS}${givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) : ''}Finish`);
+  if (nextFloor(c.level.id, 1)) return button(`${STEPS}Stairs up`);
+  const w = worldOf(c.level.id), won = c.done.includes(c.level.id);
+  return button(`${trophyHtml(w, won ? 'taken' : 'prize')}${won ? 'Trophy won' : 'Trophy'}`, won ? `${w.trophy}, won. See it again` : `${w.trophy}. Click to win it`);
 }
 
 /** The doorway back to the hub, or from a hub to the floor below, on the outside wall of the start room, level with where the player stands. */

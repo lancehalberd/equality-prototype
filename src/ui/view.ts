@@ -10,8 +10,7 @@ import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, type
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { isHub, levelById, worldOf } from '../worlds/index.ts';
 
-/** `from` is the equation a held tile was just taken out of, if any. */
-export type Selection = { tile: Tile; from?: string } | { eq: string; slot: number } | null;
+export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const STAR_PATH = 'M12 1.800l3.100 6.500 7.100.9-5.200 4.900 1.300 7.100L12 17.700l-6.300 3.500 1.300-7.100L1.800 9.200l7.100-.9z';

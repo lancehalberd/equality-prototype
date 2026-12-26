@@ -216,10 +216,10 @@ function spaceAfter(eq: string, slot: number): Selection {
   const next = row.findIndex((t, i) => !t && i > slot && e.slotSides[i] === e.slotSides[slot]);
   return next >= 0 ? { eq, slot: next } : null;
 }
-/** Takes a tile back. A click also selects it, ready to place somewhere else. */
-function lift(eq: string, slot: number, hold: boolean) {
-  const room = near(eq), tile = state.slots[eq]![slot]!;
-  if (room && act([go(room), s => take(level, s, eq, slot)], eq)) select(hold ? { tile, from: eq } : null, hold ? HELD : '');
+/** Takes a tile back. */
+function lift(eq: string, slot: number) {
+  const room = near(eq);
+  if (room && act([go(room), s => take(level, s, eq, slot)], eq)) select(null);
 }
 
 /** Walks to an equation from wherever the moves before this one left the player, and places a tile. */
@@ -341,9 +341,9 @@ const RULES = `<h2>Rules</h2><ul>
 
 /* ---------- input ---------- */
 
-/** Holding a tile, a click on a placed one swaps them, unless the tile was just taken from that same equation. */
+/** Holding a tile, a click on a placed one swaps them. */
 const wouldPut = (eq: string, slot: number): Tile | null =>
-  sel && 'tile' in sel && !(isOutput(level, eq, slot) && state.slots[eq]![slot]) && (!state.slots[eq]![slot] || sel.from !== eq) ? sel.tile : null;
+  sel && 'tile' in sel && !(isOutput(level, eq, slot) && state.slots[eq]![slot]) ? sel.tile : null;
 
 /** Whether a forge is waiting for this very tile. */
 const takesBack = (eq: string, tile: Tile) => { const due = owed(level, state, eq); return !!due && settles(tile, due); };
@@ -388,7 +388,7 @@ function press(el: Element | null) {
       if (back) put(back, d.eq, slot); else draw(`The forge needs ${format(owed(level, state, d.eq)!)} back.`, true);
     }
     // Clicking on along an equation takes one tile after another, so a row can be emptied click by click.
-    else if (state.slots[d.eq]![slot]) lift(d.eq, slot, true);
+    else if (state.slots[d.eq]![slot]) lift(d.eq, slot);
     else { sel = { eq: d.eq, slot }; draw(state.inventory.length ? 'Now click a tile to put there.' : 'You have no tiles to put there yet.'); }
   } else if (d.portal) {
     const id = d.portal, home = level.rooms.find(r => r.portals?.includes(id))!.id;
@@ -440,30 +440,13 @@ document.addEventListener('pointermove', e => {
   }
   drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
   aim(e);
-  creep(e);
 });
 function aim(e: PointerEvent) {
   if (!drag) return;
   const over = dropTarget(e);
   if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over; }
 }
-/** Holding a tile near the edge of the map scrolls it, to reach what is out of view. */
-let creeping = 0;
-function creep(e: PointerEvent) {
-  cancelAnimationFrame(creeping);
-  const v = view.getBoundingClientRect(), edge = 36;
-  if (!drag?.ghost || e.clientY > v.bottom || e.clientX > v.right) return;
-  const push = (p: number, a: number, b: number) => (p < a + edge ? -5 : p > b - edge ? 5 : 0);
-  const dx = push(e.clientX, v.left, v.right), dy = push(e.clientY, v.top, v.bottom);
-  if (!dx && !dy) return;
-  const x = view.scrollLeft, y = view.scrollTop;
-  view.scrollBy(dx, dy);
-  if (view.scrollLeft === x && view.scrollTop === y) return;
-  aim(e);
-  creeping = requestAnimationFrame(() => creep(e));
-}
 function drop(e: PointerEvent, cancelled: boolean) {
-  cancelAnimationFrame(creeping);
   const g = drag; drag = null;
   if (!g?.ghost) return;
   const chest = g.over?.dataset.star;
@@ -474,7 +457,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
   const to = dropTarget(e)?.dataset, { eq, slot } = g.from.dataset;
   if (!eq) {
     if (to) put(g.tile, to.eq!, Number(to.slot));
-  } else if (!to) lift(eq, Number(slot), false);
+  } else if (!to) lift(eq, Number(slot));
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
   letGo = null;
 }

@@ -6,12 +6,14 @@ import { type Value, MathError, add, sub, mul, div, pow, sqrt, neg, factorial, i
  * radicals ("√2"), operators (+ − × ÷ ^ !) and the radical operator on its own ("√").
  */
 export type Tile = string;
-export type TileKind = 'number' | 'constant' | 'operator';
+export type TileKind = 'number' | 'constant' | 'operator' | 'star';
 
+/** A star, carried like a tile but never part of an equation. */
+export const STAR = '★';
 const OPERATORS = ['+', '−', '×', '÷', '^', '√', '!', '(', ')'];
 
 export function tileKind(t: Tile): TileKind {
-  return OPERATORS.includes(t) ? 'operator' : /^\d+$/.test(t) ? 'number' : 'constant';
+  return t === STAR ? 'star' : OPERATORS.includes(t) ? 'operator' : /^\d+$/.test(t) ? 'number' : 'constant';
 }
 
 export function tileValue(t: Tile): Value {

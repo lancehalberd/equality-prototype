@@ -6,11 +6,12 @@
  *
  * Templates are in scripts/templates.ts.
  */
-import { evaluate, tileKind, type Tile } from '../src/math/expr.ts';
+import { evaluate, STAR, tileKind, type Tile } from '../src/math/expr.ts';
 import { asRational, MathError } from '../src/math/value.ts';
 import { parseEquation } from '../src/game/equation.ts';
 import { analyse } from '../src/game/analyse.ts';
 import { solve } from '../src/game/solver.ts';
+import { mostStars } from '../src/game/stars.ts';
 import type { Level } from '../src/game/types.ts';
 import { TEMPLATES, type Template } from './templates.ts';
 
@@ -25,7 +26,7 @@ const pick = <T>(xs: readonly T[]): T => xs[rnd(xs.length)]!;
 /** A random filling of one side that reads as maths, and its value, or null after too many tries. */
 function sample(cells: (Tile | null)[], pool: Tile[]): { value: number; whole: boolean } | null {
   for (let tries = 0; tries < 60; tries++) {
-    const left = [...pool], row: Tile[] = [];
+    const left = pool.filter(t => t !== STAR), row: Tile[] = [];
     let wants = true, depth = 0, bad = false;
     for (const c of cells) {
       const fits = (t: Tile) => (wants ? t === '(' || tileKind(t) !== 'operator' : t === ')' ? depth > 0 : t !== '(' && tileKind(t) === 'operator');
@@ -69,7 +70,7 @@ function build(t: Template): Level | null {
     pool.push(...found.filter(w => w.startsWith('[')).map(w => w.slice(1, -1)));
   }
   // Doors and chests: aim for a value that some of the tiles can make.
-  for (const e of [...l.doors, ...l.rooms.flatMap(r => r.chests ?? [])]) {
+  for (const e of [...l.doors, ...l.rooms.flatMap(r => [...(r.chests ?? []), ...(r.lamps ?? [])])]) {
     if (!e.eq.includes('@')) continue;
     const pinch = e.eq.includes('<'), side = e.eq.split(/[=<]/)[pinch ? 1 : 0]!;
     let goal = null;
@@ -81,12 +82,36 @@ function build(t: Template): Level | null {
   return l;
 }
 
+const describe = (l: Level) => [
+  ...l.rooms.map(r => `  ${r.id}: ${[...(r.tiles ?? []), ...(r.vaults ?? []).map(v => `{${v.id} ${v.eq}}`), ...(r.lamps ?? []).map(v => `*${v.id} ${v.eq}*`), ...(r.chests ?? []).map(c => `<${c.id} ${c.eq} holds ${c.tiles.join(' ')}>`)].join('  ')}`),
+  ...l.doors.map(d => `  ${d.id} ${d.a}-${d.b}${d.twoWay ? ' two-way' : ''}${d.stays ? ' stays' : ''}: ${d.eq}`),
+];
+/** Levels with extra stars: getting out should be easy, and leaving with every star should take a different plan. */
+function judgeStars(l: Level) {
+  // One tile on its own should never be the answer: that gives the star away.
+  const held = l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.chests ?? []).flatMap(c => c.tiles), ...(r.vaults ?? []).flatMap(v => v.eq.match(/\[\d+\]/g) ?? []).map(x => x.slice(1, -1))]);
+  if ([...l.doors, ...l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.chests ?? [])])].some(e => held.includes(e.eq.split(' = ')[1] ?? ''))) return;
+  const most = mostStars(l), limit = template!.limit ?? 3000, all = solve(l, limit, most);
+  if (!all.steps) return;
+  solvable++;
+  if (all.steps.length < (best[7]?.score ?? 0) - 3) return;
+  const steps = Array.from({ length: most }, (_, i) => solve(l, limit, i + 1).steps!.length), one = solve(l, limit, 1);
+  // Good ways out that turn out to be wrong for the stars.
+  const wrong = one.finishes.filter(f => !all.steps!.includes(f)).length;
+  const score = steps.at(-1)! + (steps.at(-1)! - steps[0]!) * 0.5 + Math.min(3, wrong) * 0.7 - Math.min(6, all.ends - 1) * 0.6;
+  const text = [`score ${score.toFixed(1)}: steps for each number of stars ${steps.join(', ')}; ${all.ends} ways to end with all, ${wrong} tempting ways out`, ...describe(l), `  ${all.steps.join('; ')}`].join('\n');
+  if (seen.has(text)) return;
+  seen.add(text); best.push({ score, text });
+  best.sort((x, y) => y.score - x.score); best.length = Math.min(best.length, 8);
+}
+
 const until = Date.now() + Number(seconds) * 1000, best: { score: number; text: string }[] = [], seen = new Set<string>();
 let tried = 0, solvable = 0;
 while (Date.now() < until) {
   const l = build(template);
   if (!l) continue;
   tried++;
+  if (mostStars(l) > 1) { judgeStars(l); continue; }
   const quick = analyse(l, { limit: template.limit ?? 3000, deep: false });
   if (!quick.steps) continue;
   solvable++;
@@ -96,8 +121,7 @@ while (Date.now() < until) {
   const a = analyse(l, { limit: template.limit ?? 3000 }), score = a.steps!.length - a.spare.length * 0.7 + Math.log10(a.explored) - (a.finishes - 1) * 0.3;
   const text = [
     `score ${score.toFixed(1)}: ${a.steps!.length} steps, ${a.explored} states, ${a.finishes} ways to finish, spare: ${a.spare.join(' ') || 'none'}`,
-    ...l.rooms.map(r => `  ${r.id}: ${[...(r.tiles ?? []), ...(r.vaults ?? []).map(v => `{${v.id} ${v.eq}}`), ...(r.chests ?? []).map(c => `<${c.id} ${c.eq} holds ${c.tiles.join(' ')}>`)].join('  ')}`),
-    ...l.doors.map(d => `  ${d.id} ${d.a}-${d.b}${d.twoWay ? ' two-way' : ''}: ${d.eq}`),
+    ...describe(l),
     `  ${a.steps!.join('; ')}`,
   ].join('\n');
   if (seen.has(text)) continue;

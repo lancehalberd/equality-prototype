@@ -1,10 +1,11 @@
 /** Input, animation and moving between levels. */
-import type { Tile } from '../math/expr.ts';
+import { STAR, type Tile } from '../math/expr.ts';
 import type { Level, World } from '../game/types.ts';
 import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
-import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { givesStars, isLit, mostStars, starsNow } from '../game/stars.ts';
+import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
-import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, tileHtml, trayHtml, type Selection } from './view.ts';
+import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
 import { arrivals, type Source } from '../game/arrivals.ts';
 import { makeFlights, middle, type Flight, type Point } from './fly.ts';
 import { load, store } from './save.ts';
@@ -44,7 +45,7 @@ function draw(note = '') {
   // Redrawing replaces every button, so put keyboard focus back on the same one.
   const f = document.activeElement as HTMLElement | null, d = f?.dataset ?? {};
   const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d || d.pick ? `#tray [data-tile="${d.tile}"]` : null;
-  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, decimals: !!save.decimals });
+  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, stars: save.stars ?? {}, decimals: !!save.decimals });
   $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
   tray.innerHTML = trayHtml(state, sel);
   flights.mark();
@@ -108,7 +109,7 @@ $('tip').onclick = () => { read = true; $('tip').textContent = ''; };
 /* ---------- moves ---------- */
 
 /** Everything about a level that a saved game depends on. */
-const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests]), l.doors]);
+const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests, ...(r.lamps || r.starChests ? [r.lamps, r.starChests] : [])]), l.doors]);
 function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); (save.last ??= {})[worldOf(level.id).id] = level.id; save.where = level.id; save.states[level.id] = state; store(save); }
 
 /** Where a tile dragged by hand was let go. It flies from there, not from where it started. */
@@ -117,7 +118,7 @@ let letGo: { tile: Tile; at: Point } | null = null;
 function incoming(after: State): Flight[] {
   const find = (s: Source) => 'pick' in s ? map.querySelector(`[data-pick="${s.pick}"]`)
     : 'eq' in s ? map.querySelector(`[data-eq="${s.eq}"][data-slot="${s.slot}"]`)
-    : map.querySelectorAll(`[data-id="${s.chest}"] .lid .tile`)[s.index] ?? map.querySelector(`[data-id="${s.chest}"] .lid`);
+    : map.querySelectorAll(`[data-id="${s.chest}"] .lid .tile`)[s.index] ?? map.querySelector(`:is([data-id="${s.chest}"],[data-star="${s.chest}"]) .lid`);
   return arrivals(level, state, after).flatMap(({ tile, from, earned }) => {
     if (!earned && letGo?.tile === tile) return [{ tile, from: letGo.at, earned }];
     const el = find(from);
@@ -142,8 +143,11 @@ function act(moves: ((s: State) => Outcome)[], works?: string): boolean {
   history.push(before); state = s;
   keep();
   const box = level.rooms.flatMap(r => r.chests ?? []).find(b => won.includes(b.id));
-  draw(box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
+  const lit = lampsOf(level).some(x => isLit(level, s, x.id) && !isLit(level, before, x.id));
+  const bought = level.rooms.flatMap(r => r.starChests ?? []).find(b => won.includes(b.id));
+  draw(bought ? `You used ${bought.stars} stars and got ${bought.tiles.join('  ')}.` : box?.tiles.includes(STAR) ? 'You found a star, and have your tiles back.' : box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
     : won.length ? 'The door is open for good, and you have your tiles back.'
+    : lit ? 'The lamp is lit. Keep it that way until you finish to win its star.'
     : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : '');
   flights.fly(coming);
   if (path.length > 1) animateWalk(path); else stand();
@@ -217,6 +221,13 @@ function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slo
   act(plan([first, ...standingRooms(level, from)].find(works) ?? first), eq);
 }
 
+function openWithStars(id: string) {
+  const room = level.rooms.find(r => r.starChests?.some(c => c.id === id))!.id;
+  if (!route(level, state, room)) return draw('There’s no open way to that chest.');
+  sel = null;
+  act([go(room), s => openStarChest(level, s, id)]);
+}
+
 /* ---------- levels ---------- */
 
 /**
@@ -227,7 +238,7 @@ function saved(l: Level): State | undefined {
   const old = save.states[l.id];
   if (!old || save.shapes?.[l.id] === shapeOf(l)) return old;
   if (!isHub(l)) return undefined;
-  const s = newState(l, worldOf(l.id).levels.filter(x => save.done.includes(x.id)).map(x => x.reward!));
+  const s = newState(l, worldOf(l.id).levels.filter(x => save.done.includes(x.id)).flatMap(x => x.reward ?? Array<Tile>(save.stars?.[x.id] ?? 1).fill(STAR)));
   const been = l.doors.filter(d => d.stays && old.seen.includes(d.b)).map((d): [string, (Tile | null)[]] => [d.id, []]);
   return settle(l, { ...s, opened: Object.fromEntries(been) });
 }
@@ -238,8 +249,8 @@ function enter(id: string, fresh = false) {
   state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; read = false;
   flights.clear(); keep(); draw(); fit(); stand(); centre();
-  const from = prize && map.querySelector(`[data-portal="${prize}"]`);
-  if (from) { flights.fly([{ tile: levelById(prize!).reward!, from: { ...middle(from), size: 42 }, earned: true }]); prize = null; }
+  const from = prize && map.querySelector(`[data-portal="${prize.id}"]`);
+  if (from) { flights.fly(prize!.tiles.map(tile => ({ tile, from: { ...middle(from), size: 42 }, earned: true }))); prize = null; }
   const porch = porchSpot(level);
   if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
 }
@@ -250,23 +261,35 @@ function leave() {
 
 function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open) dialog.showModal(); }
 
-/** A level just finished, whose tile has not been seen arriving in the hub yet. */
-let prize: string | null = null;
+/** What a level just finished has won, until it has been seen arriving in the hub. */
+let prize: { id: string; tiles: Tile[] } | null = null;
 function finish() {
   const { hub } = worldOf(level.id);
   if (isHub(level)) {
     show('<h2>You’re out</h2><p>That’s the last door in this world. The next zone would start here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
     return;
   }
-  const first = !save.done.includes(level.id), r = level.reward!;
-  if (first) {
+  const first = !save.done.includes(level.id);
+  // Only stars beyond the best so far are new.
+  const best = save.stars?.[level.id] ?? 0, now = starsNow(level, state), most = mostStars(level);
+  const won = !givesStars(level) ? (first ? [level.reward!] : []) : Array<Tile>(Math.max(0, now - best)).fill(STAR);
+  if (won.length) {
     const s = saved(hub) ?? newState(hub);
-    save.done.push(level.id);
+    if (first) save.done.push(level.id);
+    if (givesStars(level)) (save.stars ??= {})[level.id] = now;
     save.shapes![hub.id] = shapeOf(hub);
-    save.states[hub.id] = { ...s, inventory: [...s.inventory, r] };
+    save.states[hub.id] = { ...s, inventory: [...s.inventory, ...won] };
     store(save);
-    prize = level.id;
+    prize = { id: level.id, tiles: won };
   }
+  if (givesStars(level)) {
+    const text = won.length ? `You won ${won.length === 1 ? 'a star' : `${won.length} stars`}${best ? ' more' : ''} to use in the house.` : `You’ve already taken ${best} ${best === 1 ? 'star' : 'stars'} from this level.`;
+    const more = now < most ? ' You can stay and go after the rest, or come back another time.' : '';
+    setTimeout(() => show(`<h2>${now === most ? 'Every star!' : 'Level complete'}</h2><p class="tally">${starRow(now, most)}</p><p>${text}${more}</p>
+<div class="acts"><button class="go" data-do="hub">Back to the house</button>${now < most ? '<button class="plain" data-do="close">Stay</button>' : ''}</div>`), 550);
+    return;
+  }
+  const r = level.reward!;
   setTimeout(() => show(`<h2>Level complete</h2><p>${first ? `You won ${tileHtml(r, 'tabindex="-1"', say(r))} to use in the house.` : 'You already have the tile from this level.'}</p>
 <div class="acts"><button class="go" data-do="hub">Back to the house</button></div>`), 550);
 }
@@ -283,6 +306,8 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Decimals, at the top, shows what each side is worth right now.</li>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
+<li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
+<li>In Star World, stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
 
@@ -308,9 +333,16 @@ function preview() {
 }
 
 function press(el: Element | null) {
-  const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-portal],[data-leave],[data-room],[data-id]');
+  const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-star],[data-portal],[data-leave],[data-room],[data-id]');
   if (!t) return;
   const d = t.dataset;
+  if (d.star) return openWithStars(d.star);
+  if (d.tile === STAR) {
+    sel = null;
+    if (d.pick) pick(d.pick);
+    else draw(isHub(level) ? 'Click a blue chest to spend your stars on what’s inside.' : 'You’ll take this star with you when you finish.');
+    return;
+  }
   if ('inv' in d) {
     const tile = d.tile!;
     if (sel && 'eq' in sel) return put(tile, sel.eq, sel.slot);
@@ -352,6 +384,7 @@ document.addEventListener('pointerdown', e => {
  * it, within reach of a fingertip on touch screens and a little less with a mouse.
  */
 function dropTarget(e: PointerEvent): HTMLElement | null {
+  if (drag?.tile === STAR) return document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-star]') ?? null;
   const at = document.elementFromPoint(e.clientX, e.clientY), hit = at?.closest<HTMLElement>('#map [data-eq]');
   if (hit) return hit;
   if (!at?.closest('main')) return null;
@@ -406,8 +439,10 @@ function drop(e: PointerEvent, cancelled: boolean) {
   cancelAnimationFrame(creeping);
   const g = drag; drag = null;
   if (!g?.ghost) return;
+  const chest = g.over?.dataset.star;
   g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
   if (cancelled) return;
+  if (g.tile === STAR) { if (chest) openWithStars(chest); else if (g.from.dataset.pick) pick(g.from.dataset.pick); return; }
   letGo = { tile: g.tile, at: { x: e.clientX, y: e.clientY, size: 50 } };
   const at = document.elementFromPoint(e.clientX, e.clientY), to = dropTarget(e)?.dataset;
   const { eq, slot, pick: loose } = g.from.dataset;
@@ -445,7 +480,7 @@ $('help').onclick = () => show(RULES);
 $('menu').onclick = () => show(`<h2>${$('title').textContent}</h2><p>${level.intro}</p><div class="menu">${
   ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
 }</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
-$('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
+$('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
 <div class="acts"><button class="go" data-do="close">Close</button></div>`);
 const idsIn = (w: World) => [w.hub, ...w.levels].map(l => l.id);
 const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || save.states[id]?.picked.length);
@@ -457,16 +492,17 @@ function askReset(id: string) {
 function resetWorld(id: string) {
   const w = WORLDS.find(x => x.id === id)!, ids = idsIn(w);
   save.done = save.done.filter(x => !ids.includes(x));
-  for (const x of ids) delete save.states[x];
-  if (prize && ids.includes(prize)) prize = null;
+  for (const x of ids) { delete save.states[x]; delete save.stars?.[x]; }
+  if (prize && ids.includes(prize.id)) prize = null;
   delete save.last?.[id];
   if (worldOf(level.id) === w) enter(w.hub.id, true); else store(save);
 }
 
+const stars = (w: World) => (givesStars(w.levels[0]!) ? `, ${w.levels.reduce((n, l) => n + (save.stars?.[l.id] ?? 0), 0)} of ${w.levels.reduce((n, l) => n + mostStars(l), 0)} stars` : '');
 function chooseWorld() {
   show(`<h2>Choose a world</h2>${WORLDS.map(w => {
     const got = w.levels.filter(l => save.done.includes(l.id)).length;
-    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
+    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
   }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
 }
 $('worlds').onclick = chooseWorld;

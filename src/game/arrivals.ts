@@ -11,7 +11,7 @@ export function arrivals(level: Level, before: State, after: State): Arrival[] {
   const won = Object.keys(after.opened).filter(id => !(id in before.opened));
   // Tiles handed back come first, then what was in the chest.
   const out: Arrival[] = won.flatMap(id => after.opened[id]!.flatMap((tile, slot) => (tile ? [{ tile, from: { eq: id, slot }, earned: true }] : [])));
-  for (const b of level.rooms.flatMap(r => r.chests ?? [])) {
+  for (const b of level.rooms.flatMap(r => [...(r.chests ?? []), ...(r.starChests ?? [])])) {
     if (won.includes(b.id)) b.tiles.forEach((tile, index) => out.push({ tile, from: { chest: b.id, index }, earned: true }));
   }
 

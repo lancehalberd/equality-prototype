@@ -5,8 +5,10 @@ import { analyse } from '../src/game/analyse.ts';
 import { check, parseEquation } from '../src/game/equation.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
-import { equationIds, newState, pickUp, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
+import { equationIds, newState, pickUp, openStarChest, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
 import { arrivals } from '../src/game/arrivals.ts';
+import { mostStars, starsNow } from '../src/game/stars.ts';
+import { levelById } from '../src/worlds/index.ts';
 import type { Level } from '../src/game/types.ts';
 
 const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
@@ -128,6 +130,42 @@ test('a pinch needs both sides', () => {
   const eq = parseEquation('3 < _ _ _ < 4'), ok = (...t: string[]) => check(eq, t).solved;
   assert.deepEqual([ok('7', '÷', '2'), ok('9', '÷', '3'), ok('8', '÷', '2'), ok('9', '÷', '2'), ok('2', '÷', '7')], [true, false, false, false, false]);
 });
+
+const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!;
+test('every star can be taken out of a level at once, and each extra one is extra work', () => {
+  for (const l of STAR_WORLD.levels) {
+    const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
+    assert.ok(steps.length >= 2 && steps.every((n, i) => i === 0 || n > steps[i - 1]!), `${l.id}: ${steps}`);
+    assert.ok(steps[0]! <= 2, `${l.id} should be easy to finish with one star`);
+  }
+});
+test('at every point in the hub there are at least a quarter more stars in reach than the chests cost', () => {
+  const { hub } = STAR_WORLD, n = hub.rooms.length;
+  for (let set = 1; set < 1 << n; set++) {
+    const rooms = hub.rooms.filter((_, i) => set >> i & 1), ids = new Set(rooms.map(r => r.id));
+    const near = new Set(ids.has(hub.start) ? [hub.start] : []);
+    for (const _ of rooms) for (const d of hub.doors) if (ids.has(d.a) && ids.has(d.b) && (near.has(d.a) || near.has(d.b))) near.add(d.a).add(d.b);
+    if (near.size !== ids.size) continue;
+    const stars = rooms.flatMap(r => r.portals ?? []).reduce((a, p) => a + mostStars(levelById(p)), 0);
+    const cost = rooms.flatMap(r => r.starChests ?? []).reduce((a, c) => a + c.stars, 0);
+    assert.ok(stars >= cost * 1.25, `${[...ids]}: ${stars} stars, cost ${cost}`);
+  }
+});
+test('a lamp counts only while its equation is true, and stars never go in equations', () => {
+  const l = level('s-lamp');
+  let s = fill(l, grab(l, newState(l), 'a'), 'l1', ['2', '+', '6']);
+  assert.equal(starsNow(l, s), 2);
+  assert.equal(starsNow(l, ok(take(l, s, 'l1', 0))), 1);
+  assert.equal(place(l, { ...s, inventory: ['★'] }, '★', 'd1', 0).ok, false);
+});
+test('a star chest uses up its stars and gives its tiles once', () => {
+  const l = STAR_WORLD.hub, s = newState(l, ['★', '★', '★']);
+  const t = ok(openStarChest(l, s, 'k1'));
+  assert.equal(has(t), '6 ★');
+  assert.equal(openStarChest(l, t, 'k1').ok, false);
+  assert.equal(openStarChest(l, t, 'k2').ok, false);
+  assert.deepEqual(arrivals(l, s, t), [{ tile: '6', from: { chest: 'k1', index: 0 }, earned: true }]);
+});
 test('rooms in every level are clear of each other', () => {
   for (const l of all) for (const a of l.rooms) for (const b of l.rooms) if (a !== b)
     assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${l.id}: ${a.id} ${b.id}`);
@@ -140,7 +178,7 @@ test('arrivals account for every tile gained, and say where it came from', () =>
   let earned = 0;
   for (const level of WORLDS.flatMap(w => w.levels)) {
     let s = newState(level);
-    for (let i = 0; i < 5000; i++) {
+    for (let i = 0; i < 12000; i++) {
       const room = pick(level.rooms), eq = pick(equationIds(level)), row = s.slots[eq]!, slot = pick([...row.keys()]);
       const o = pick([
         () => walk(level, s, room.id), () => pickUp(level, s, s.at, pick([0, 1, 2, 3])), () => take(level, s, eq, slot),

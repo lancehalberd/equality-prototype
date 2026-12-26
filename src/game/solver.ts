@@ -3,13 +3,14 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import { tileKind, type Tile } from '../math/expr.ts';
+import { STAR, tileKind, type Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { check, type Equation, type Side } from './equation.ts';
+import { starsNow } from './stars.ts';
 import { reachableRooms, standingRooms } from './access.ts';
 import { equationOf, equationIds, newState, pickUp, settle, type State } from './rules.ts';
 
-export interface Solution { steps: string[] | null; explored: number; finishes: string[] }
+export interface Solution { steps: string[] | null; explored: number; finishes: string[]; /** Different final positions that take the fewest steps. */ ends: number }
 
 const bag = (inv: Tile[]) => [...inv].sort().join(' ');
 
@@ -55,7 +56,8 @@ export function answers(eq: Equation, row: readonly (Tile | null)[], open: reado
   return out;
 }
 
-export function solve(level: Level, limit = 200_000): Solution {
+/** With `stars`, the level only counts as finished when leaving with at least that many. */
+export function solve(level: Level, limit = 200_000, stars = 0): Solution {
   const ids = equationIds(level), eqs = new Map(ids.map(id => [id, equationOf(level, id)]));
   const once = new Set([...level.doors.filter(d => d.stays).map(d => d.id), ...level.rooms.flatMap(x => x.chests ?? []).map(c => c.id)]);
   const keyOf = (s: State) => {
@@ -63,7 +65,7 @@ export function solve(level: Level, limit = 200_000): Solution {
     for (const [id, { eq }] of eqs) for (const w of eq.sides) k += '|' + bag(s.slots[id]!.filter((t, i): t is Tile => !!t && eq.slotSides[i] === w));
     return `${k}|${Object.values(s.freeSide).join()}`;
   };
-  const finishes = new Set<string>();
+  const finishes = new Set<string>(), ends = new Set<string>();
   const fills = new Map<string, (Tile | null)[][]>();
 
   // Tiles never hurt to hold, so always pick everything up.
@@ -98,7 +100,7 @@ export function solve(level: Level, limit = 200_000): Solution {
         if (held.length) {
           const empty = row.map((t, i) => (mine.includes(i) ? null : t));
           out.push([`empty ${id}${side ?? ''} (${held.join(' ')}) from ${at}`, { ...s, at, inventory: [...s.inventory, ...held], slots: { ...s.slots, [id]: empty }, freeSide: vault ? { ...s.freeSide, [id]: side } : s.freeSide }]);
-        } else for (const full of ways(id, row, mine, s.inventory)) {
+        } else for (const full of ways(id, row, mine, s.inventory.filter(t => t !== STAR))) {
           const inv = [...s.inventory];
           for (const i of mine) if (full[i]) inv.splice(inv.indexOf(full[i]), 1);
           out.push([`fill ${id}: ${mine.map(i => full[i] ?? '_').join(' ')} from ${at}`, { ...s, at, inventory: inv, slots: { ...s.slots, [id]: full }, freeSide: vault ? { ...s.freeSide, [id]: null } : s.freeSide }]);
@@ -115,15 +117,15 @@ export function solve(level: Level, limit = 200_000): Solution {
     const after: State[] = [];
     for (const s of layer) for (const [what, raw] of next(s)) {
       const t = gather(raw), k = keyOf(t);
-      if (level.rooms.some(r => r.goal && reachableRooms(level, t).has(r.id))) {
+      if (level.rooms.some(r => r.goal && reachableRooms(level, t).has(r.id)) && (!stars || starsNow(level, t) >= stars)) {
         const path = [what];
         for (let p = from.get(keyOf(s)), q = keyOf(s); p; q = p[0], p = from.get(q)) path.unshift(p[1]);
         steps ??= path;
-        finishes.add(what);
+        finishes.add(what); ends.add(k);
       }
       if (!from.has(k)) { from.set(k, [keyOf(s), what]); after.push(t); }
     }
     layer = after;
   }
-  return { steps, explored: from.size, finishes: [...finishes] };
+  return { steps, explored: from.size, finishes: [...finishes], ends: ends.size };
 }

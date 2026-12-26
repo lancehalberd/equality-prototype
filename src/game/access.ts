@@ -28,7 +28,7 @@ export const reachableRooms = (level: Level, s: State): Set<string> =>
 export function standingRooms(level: Level, id: string): string[] {
   const d = level.doors.find(x => x.id === id);
   if (d) return d.twoWay ? [d.a, d.b] : [d.a];
-  return level.rooms.filter(r => [...(r.vaults ?? []), ...(r.chests ?? [])].some(v => v.id === id)).map(r => r.id);
+  return level.rooms.filter(r => [...(r.vaults ?? []), ...(r.chests ?? []), ...(r.lamps ?? [])].some(v => v.id === id)).map(r => r.id);
 }
 
 /** The room the player would walk to in order to use an equation: this one if possible, else the nearest. */

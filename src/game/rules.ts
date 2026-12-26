@@ -2,9 +2,10 @@
  * The puzzle rules, as pure functions on plain data: no drawing and no input.
  *
  * Every tile move can be reversed by another, and things that open for good only ever
- * add tiles and ways to go, so a level can never become unwinnable.
+ * add tiles and ways to go, so a level can never become unwinnable. The exception is a star
+ * chest, which uses up its stars: hubs need spare stars at every point, and a test checks that.
  */
-import type { Tile } from '../math/expr.ts';
+import { STAR, type Tile } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { parseEquation, check, type Equation, type Result, type Side } from './equation.ts';
 import { reachableRooms, route, standingRooms } from './access.ts';
@@ -30,17 +31,19 @@ const no = (why: string): Outcome => ({ ok: false, why });
 
 export const vaultsOf = (level: Level) => level.rooms.flatMap(r => r.vaults ?? []);
 export const chestsOf = (level: Level) => level.rooms.flatMap(r => r.chests ?? []);
-export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level)].map(e => e.id);
+export const lampsOf = (level: Level) => level.rooms.flatMap(r => r.lamps ?? []);
+export const starChestsOf = (level: Level) => level.rooms.flatMap(r => r.starChests ?? []);
+export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level)].map(e => e.id);
 export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean } {
   const v = vaultsOf(level).find(x => x.id === id);
-  const e = v ?? [...level.doors, ...chestsOf(level)].find(x => x.id === id);
+  const e = v ?? [...level.doors, ...chestsOf(level), ...lampsOf(level)].find(x => x.id === id);
   if (!e) throw new Error(`No equation "${id}" in ${level.id}`);
   return { eq: parseEquation(e.eq), vault: !!v };
 }
 
 export function newState(level: Level, extra: Tile[] = []): State {
   const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: {}, seen: [] };
-  for (const d of [...level.doors, ...chestsOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
+  for (const d of [...level.doors, ...chestsOf(level), ...lampsOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
     s.slots[v.id] = [...eq.initial];
@@ -102,6 +105,7 @@ function withRow(level: Level, s: State, id: string, row: (Tile | null)[], slot:
 }
 
 export function place(level: Level, s: State, tile: Tile, id: string, slot: number): Outcome {
+  if (tile === STAR) return no('Stars don’t go in equations');
   const why = lockedReason(level, s, id, slot);
   if (why) return no(why);
   const at = s.inventory.lastIndexOf(tile);
@@ -130,4 +134,16 @@ export function shift(level: Level, s: State, id: string, from: number, to: numb
   if (why) return no(why);
   if (vault && eq.slotSides[from] !== eq.slotSides[to]) return no('Only one side can be changed at a time');
   return { ok: true, state: withRow(level, s, id, row.with(from, row[to]!).with(to, tile), to, s.inventory) };
+}
+
+/** Spends stars on a star chest. Unlike other chests, it keeps what was put in. */
+export function openStarChest(level: Level, s: State, id: string): Outcome {
+  const room = level.rooms.find(r => r.starChests?.some(c => c.id === id)), chest = room?.starChests?.find(c => c.id === id);
+  if (!room || !chest || id in s.opened) return no('Nothing there');
+  if (s.at !== room.id) return no('You are not in that room');
+  const have = s.inventory.filter(t => t === STAR).length, short = chest.stars - have;
+  if (short > 0) return no(`You need ${short} more ${short === 1 ? 'star' : 'stars'} for that chest`);
+  let left = chest.stars;
+  const kept = s.inventory.filter(t => t !== STAR || left-- <= 0);
+  return { ok: true, state: { ...s, inventory: [...kept, ...chest.tiles], opened: { ...s.opened, [id]: [] } } };
 }

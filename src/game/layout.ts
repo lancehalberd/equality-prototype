@@ -25,6 +25,8 @@ function contents(r: RoomPlan): Box[] {
     ...(r.tiles?.length ? [[row(r.tiles), 46] as Box] : []),
     ...(r.chests ?? []).map((c): Box => [Math.max(158, equationW(c.eq) + 34, c.tiles.length * 36 + 36), 134]),
     ...(r.vaults ?? []).map((v): Box => [Math.max(310, equationW(v.eq) + 40), 90]),
+    ...(r.lamps ?? []).map((v): Box => [Math.max(170, equationW(v.eq) + 34), 140]),
+    ...(r.starChests ?? []).map((c): Box => [Math.max(120, c.stars * 26 + 34, c.tiles.length * 36 + 36), 104]),
     ...(r.portals ?? []).map((): Box => [118, 134]),
     ...(r.goal ? [[80, 90] as Box] : []),
   ];

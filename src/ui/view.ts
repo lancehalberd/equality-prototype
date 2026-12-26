@@ -1,6 +1,7 @@
 /** Turns a level and its state into HTML. Reads the rules, never changes them. */
-import { tileKind, type Tile } from '../math/expr.ts';
-import type { Chest, Door, Level, Room } from '../game/types.ts';
+import { STAR, tileKind, type Tile } from '../math/expr.ts';
+import type { Chest, Door, Level, Room, StarChest } from '../game/types.ts';
+import { givesStars, mostStars, starsNow } from '../game/stars.ts';
 import { formatDecimal } from '../math/value.ts';
 import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
 import { equationOf, isOpen, lockedReason, result, type State } from '../game/rules.ts';
@@ -11,8 +12,12 @@ import { isHub, levelById, worldOf } from '../worlds/index.ts';
 export type Selection = { tile: Tile; from?: string } | { eq: string; slot: number } | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t);
-const NAMES: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
+const STAR_PATH = 'M12 1.800l3.100 6.500 7.100.9-5.200 4.900 1.300 7.100L12 17.700l-6.300 3.500 1.300-7.100L1.800 9.200l7.100-.9z';
+/** A row of stars, the first `got` of them filled in. */
+export const starRow = (got: number, of: number) =>
+  `<span class="stars">${Array.from({ length: of }, (_, i) => `<svg class="${i < got ? 'got' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`).join('')}</span>`;
+export const face = (t: Tile) => (t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : t);
+const NAMES: Record<string, string> = { '★': 'star', '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
 export const say = (t: Tile) => NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t);
 
 export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
@@ -27,8 +32,17 @@ const PADLOCK = '<svg class="pad" viewBox="0 0 20 24" aria-hidden="true"><path d
 const STAIRS = '<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28 28 0 0 1 56 0v28z" fill="#fffdf6"/><path d="M11 60V33a21 21 0 0 1 42 0v27z" fill="#7fd0ea"/><circle cx="38" cy="28" r="9" fill="#ffc933"/><path d="M11 47q12-11 23-3t19-3v19H11z" fill="#0b6b56"/><path d="M26 60q3-10 9-14l4 1q-4 6-1 13z" fill="#ffe9b8"/></svg>';
 export const PLAYER = '<svg viewBox="0 0 46 62" aria-hidden="true"><ellipse cx="23" cy="56" rx="17" ry="5" fill="#0b154866"/><path d="M8 54q0-26 15-26t15 26q-15 5-30 0z" fill="#0b6b56"/><path d="M23 28q15 0 15 26-6 2-11 2.400 4-16-4-28.400z" fill="#084f40"/><path d="M16 41h14M16 47h14" stroke="#ffc933" stroke-width="3.500" stroke-linecap="round"/><circle cx="23" cy="20" r="12" fill="#ffd9b8"/><path d="M10 19Q9 5 23 5t13 14q-6-6-13-5.500T10 19z" fill="#43163f"/><circle cx="19" cy="21" r="1.800" fill="#1a2a78"/><circle cx="28" cy="21" r="1.800" fill="#1a2a78"/><path d="M20 26q3.500 2.500 7 0" fill="none" stroke="#1a2a78" stroke-width="1.600" stroke-linecap="round"/></svg>';
 
-function arch(id: string, done: boolean): string {
-  const l = levelById(id), n = worldOf(id).levels.indexOf(l) + 1, r = l.reward!;
+function arch(id: string, done: boolean, got: number): string {
+  const l = levelById(id), n = worldOf(id).levels.indexOf(l) + 1;
+  if (givesStars(l)) {
+    const of = mostStars(l), w = 17, all = got >= of;
+    return `<button type="button" class="arch" data-portal="${id}" aria-label="Level ${n}, ${esc(l.title)}. ${got} of ${of} stars">
+<svg viewBox="0 0 92 96"><path d="M4 94V46a42 42 0 0 1 84 0v48z" fill="${all ? '#5fd0ae' : '#fffdf6'}"/><path d="M13 94V47a33 33 0 0 1 66 0v47z" fill="#1a2a78"/><path d="M13 94l14-14h38l14 14z" fill="#4a62c9"/>
+<text x="46" y="45" text-anchor="middle" font-family="Literata,serif" font-weight="700" font-size="24" fill="#fff">${n}</text>
+${Array.from({ length: of }, (_, i) => `<path transform="translate(${46 - of * w / 2 + i * w} 54) scale(.7)" d="${STAR_PATH}" fill="${i < got ? '#ffc933' : 'none'}" stroke="${i < got ? '#ffc933' : '#9db0f5'}" stroke-width="2"/>`).join('')}</svg>
+<span class="t">${esc(l.title)}${all ? '\u00a0✓' : ''}</span></button>`;
+  }
+  const r = l.reward!;
   const shown = done || !l.surprise;
   const kind = tileKind(r), fill = !shown ? '#7f92e6' : kind === 'operator' ? '#ffc933' : kind === 'constant' ? '#cf2440' : '#fffdf6';
   const ink = shown && kind === 'constant' ? '#fff' : '#1a2a78';
@@ -39,7 +53,7 @@ function arch(id: string, done: boolean): string {
 <span class="t">${esc(l.title)}${done ? '\u00a0✓' : ''}</span></button>`;
 }
 
-interface Ctx { level: Level; s: State; sel: Selection; done: string[]; decimals: boolean }
+interface Ctx { level: Level; s: State; sel: Selection; done: string[]; stars: Record<string, number>; decimals: boolean }
 
 function cells(c: Ctx, id: string, list: Cell[]): string {
   const near = whereToStand(c.level, c.s, id), used = c.s.opened[id];
@@ -51,7 +65,7 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
     if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);
     const free = near && !lockedReason(c.level, { ...c.s, at: near }, id, x.slot);
     const aim = c.sel && 'eq' in c.sel && c.sel.eq === id && c.sel.slot === x.slot;
-    return `<button type="button" class="slot ${aim ? 'aim' : free && c.sel && 'tile' in c.sel ? 'can' : ''}" ${data} aria-label="Empty space ${x.slot + 1}"></button>`;
+    return `<button type="button" class="slot ${aim ? 'aim' : free && c.sel && 'tile' in c.sel && c.sel.tile !== STAR ? 'can' : ''}" ${data} aria-label="Empty space ${x.slot + 1}"></button>`;
   }).join('');
 }
 
@@ -89,6 +103,20 @@ function vault(c: Ctx, id: string): string {
   return `<div class="vault" data-id="${id}">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
 }
 
+function lamp(c: Ctx, id: string): string {
+  const r = result(c.level, c.s, id), lit = r.solved;
+  return `<div class="lamp ${lit ? 'lit' : ''}" data-id="${id}" role="group" aria-label="Lamp, ${lit ? 'lit' : 'not lit'}">${starRow(lit ? 1 : 0, 1)}
+<div class="body">${sidesHtml(c, id)}${noteHtml(c, lit ? 'Lit while this is true' : note(equationOf(c.level, id).eq, r))}</div></div>`;
+}
+
+function starChest(c: Ctx, b: StarChest): string {
+  if (b.id in c.s.opened) return '<div class="starchest open" role="group" aria-label="Open star chest, empty"><div class="lid"><span class="empty">Empty</span></div><div class="price">Opened</div></div>';
+  const have = c.s.inventory.filter(t => t === STAR).length, enough = have >= b.stars;
+  const inside = b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');
+  return `<button type="button" class="starchest ${enough ? 'enough' : ''}" data-star="${b.id}" aria-label="Star chest holding ${b.hidden ? 'a surprise' : b.tiles.map(say).join(', ')}. Opens for ${b.stars} stars, you have ${have}">
+<span class="lid">${inside}</span><span class="price">${starRow(Math.min(have, b.stars), b.stars)}</span></button>`;
+}
+
 interface Spot { x: number; y: number; vertical: boolean; way: [number, number, number, number] }
 /** Where a door sits: the middle of the gap between its two rooms. */
 export function doorSpot(level: Level, d: Door): Spot {
@@ -120,8 +148,8 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const cls = r.id === c.s.at ? 'here' : near.has(r.id) ? 'near' : 'far';
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
-${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p))).join('')}
-${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : 'Finish'}</button>` : ''}</div>`;
+${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.lamps ?? []).map(v => lamp(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p), c.stars[p] ?? 0)).join('')}${(r.starChests ?? []).map(b => starChest(c, b)).join('')}
+${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>` : ''}</div>`;
 }
 
 /** The doorway back to the hub, on the outside wall of the start room, level with where the player stands. */
@@ -142,7 +170,7 @@ export function mapHtml(c: Ctx): string {
   return porch(c.level) + c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
 }
 
-const order = (t: Tile) => ({ number: 0, constant: 1, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
+const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
 export function trayHtml(s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
   if (!kinds.length) return '<span class="none">Your tiles appear here when you pick them up.</span>';

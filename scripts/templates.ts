@@ -41,6 +41,18 @@ export const TEMPLATES: Record<string, Template> = {
   squeeze: { ...base, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '÷', '#'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], chests: [{ id: 'c1', eq: '@ < _ _ _ < @', tiles: ['#', '?'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '@ < _ _ _ _ _ < @' }] } },
   // Everything at once.
   finale: { ...base, limit: 5000, level: { start: 'a', rooms: [room('a', { tiles: ['#', '?', '#'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], chests: [{ id: 'c1', eq: '@ < _ _ _ < @', tiles: ['(', ')'] }] }), room('b', { vaults: [{ id: 'v2', eq: '[#] [?] [#] = _ _ _' }], chests: [{ id: 'c2', eq: '_ _ _ = @', tiles: ['#'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = @' }] } },
+  // Stars. One lamp that wants the tiles the door wants.
+  lamp: { ...base, most: 30, operators: ['+', '−', '×'], level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '#', '#', '?', '?', '?'], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ = @' }] } },
+  // Two lamps and a door share one set of tiles.
+  lamps: { ...base, most: 40, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '#', '#', '#', '?', '?', '?', '?'], lamps: [{ id: 'l1', eq: '_ _ _ = @' }, { id: 'l2', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ = @' }] } },
+  // A lamp whose tiles have to be won from a vault.
+  lampvault: { ...base, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '?', '?'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  // A lamp left burning in a room that shuts behind the player, and a star in a chest.
+  lampshut: { ...base, limit: 6000, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '?', '?'] }), room('b', { tiles: ['#', '?'], lamps: [{ id: 'l1', eq: '_ _ _ = @' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = @', tiles: ['★'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  // Lamps that are pinches.
+  lamppinch: { ...base, operators: ['÷', '−', '+', '÷'], level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '#', '#', '#', '?', '?', '÷'], lamps: [{ id: 'l1', eq: '@ < _ _ _ < @' }, { id: 'l2', eq: '@ < _ _ _ < @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  // Three extra stars: two lamps and a chest, with a vault and a door that shuts.
+  lampfinale: { ...base, limit: 5000, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '?', '?'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), room('b', { tiles: ['#', '#', '?'], lamps: [{ id: 'l2', eq: '_ _ _ = @' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = @', tiles: ['★'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
   // A hub. Loose tiles stand for what the levels in that room win.
   hub: { ...base, held: 16, most: 90, limit: 6000, idle: 1, level: { start: 'atrium', rooms: [
     room('atrium', { tiles: ['#', '#', '+', '#'] }), room('library', { tiles: ['−', '#', '×'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }] }),

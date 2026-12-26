@@ -21,6 +21,10 @@ export interface Room {
   vaults?: { id: string; eq: EquationText }[];
   /** Locked boxes. Solving one gives its contents and returns the tiles used. */
   chests?: Chest[];
+  /** Equations that hold a star. It shines, and counts at the exit, only while the equation is true. */
+  lamps?: { id: string; eq: EquationText }[];
+  /** Boxes that open for a number of stars (used by the hub). The stars are spent for good. */
+  starChests?: StarChest[];
   /** Entrances to other levels (used by the hub). */
   portals?: string[];
   /** Contents can be seen before the room is reached. */
@@ -34,6 +38,13 @@ export interface Chest {
   eq: EquationText;
   tiles: Tile[];
   /** Show "?" in place of the contents until it is opened. */
+  hidden?: boolean;
+}
+
+export interface StarChest {
+  id: string;
+  stars: number;
+  tiles: Tile[];
   hidden?: boolean;
 }
 
@@ -63,7 +74,7 @@ export interface Level {
   entrance?: 'left' | 'right';
   rooms: Room[];
   doors: Door[];
-  /** Tile the player wins for the hub. */
+  /** Tile the player wins for the hub. Levels without one give stars: see stars.ts. */
   reward?: Tile;
   /** Hide the reward until the level is finished. */
   surprise?: boolean;

@@ -19,6 +19,7 @@ Needs Node 22.18 or newer.
 - `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
 - `scripts/templates.ts`: outlines the puzzle finder fills in.
 - `src/game/rules.ts`: picking up, placing, taking back, vault locking.
+- `src/game/stars.ts`: counting the stars a level gives.
 - `src/game/access.ts`: where the player stands and what they can reach.
 - `src/game/solver.ts`: finds a shortest solution.
 - `src/math/`: exact values (fractions, radicals, π, e) and reading a row of tiles.
@@ -45,6 +46,13 @@ prints how long the level would be without it.
 A chest (`chests: [{ id, eq, tiles }]` in a room) does the job of a dead-end room behind a
 door: solving it gives its tiles and returns the ones used. `hidden: true` shows "?" instead
 of the contents.
+
+A lamp (`lamps: [{ id, eq }]` in a room) holds a star that counts only if its equation is true
+when the player reaches the exit, so its tiles have to stay there. `★` among a room's or
+chest's tiles is a star to pick up. A level without a `reward` gives stars: one for
+finishing, plus these. In a hub, `starChests: [{ id, stars, tiles }]` sell tiles for stars,
+for good, so a test checks that the levels in reach always have a quarter more stars than the
+chests in reach cost. `npm run solve` shows the fewest steps for each number of stars.
 
 Players can leave spaces blank, so a door like `_ _ _ = 5` opens with just a 5. To force
 an operator, carve it: `_ + _ = 5`. Give a room `glass: true` to show what is

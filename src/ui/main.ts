@@ -15,7 +15,9 @@ player.innerHTML = PLAYER;
 const flights = makeFlights(tray);
 
 const save = load();
-let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null, zoomed = false;
+let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null;
+/** Close up or the whole map, once the player has chosen. Until then, close up only where the whole map is too small to play on. */
+let closeUp: boolean | null = null, zoomedIn = false;
 
 /* ---------- drawing ---------- */
 
@@ -26,9 +28,12 @@ function fit() {
   const w = right - left, h = Math.max(...level.rooms.map(r => r.y + r.h)) + PAD * 2;
   const st = getComputedStyle(view), pad = parseFloat(st.paddingLeft) * 2;
   const whole = Math.min((view.clientWidth - pad) / w, (view.clientHeight - pad) / h, 1.3);
-  const k = zoomed ? Math.max(1, whole) : whole;
+  // On a phone full size shows less than one room, so close up is halfway there.
+  const small = whole < 0.6, near = closeUp ?? small;
+  const k = !near ? whole : small ? (whole + 1) / 2 : Math.max(1, whole);
   $('zoom').hidden = whole >= 0.95;
-  $('zoom').textContent = zoomed ? 'Whole map' : 'Zoom in';
+  $('zoom').textContent = near ? (small ? 'Map' : 'Whole map') : small ? 'Zoom' : 'Zoom in';
+  zoomedIn = near;
   $('sizer').style.cssText = `width:${w * k}px;height:${h * k}px`;
   board.style.transform = `scale(${k}) translate(${-left}px,${PAD}px)`;
 }
@@ -48,12 +53,33 @@ function draw(note = '') {
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
+  $('tip').textContent = history.length || read ? '' : level.intro;
   $('reset').hidden = isHub(level);
   document.body.dataset.world = worldOf(level.id).id;
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
   preview();
 }
+
+/**
+ * Scrolls just enough to show the player's room, then the thing they are working on. On a small
+ * screen both may not fit. A door that just opened goes in the middle, to show some of the room beyond.
+ */
+function follow(eq?: string, opened = false) {
+  const smooth = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const v = view.getBoundingClientRect(), gap = 10;
+  let x = 0, y = 0;
+  for (const el of [map.querySelector('.room.here'), eq && map.querySelector(`[data-id="${eq}"]`)]) {
+    if (!el) continue;
+    const b = el.getBoundingClientRect(), left = b.left - x - gap, right = b.right - x + gap, top = b.top - y - gap, bottom = b.bottom - y + gap;
+    if (opened && el !== map.querySelector('.room.here')) { x += (left + right - v.left - v.right) / 2; y += (top + bottom - v.top - v.bottom) / 2; continue; }
+    if (left < v.left || right - left > v.width) x += left - v.left; else if (right > v.right) x += right - v.right;
+    if (top < v.top || bottom - top > v.height) y += top - v.top; else if (bottom > v.bottom) y += bottom - v.bottom;
+  }
+  if (x || y) view.scrollBy({ left: x, top: y, behavior: smooth });
+}
+/** Puts the player's room in the middle of the screen. */
+const centre = () => map.querySelector('.room.here')?.scrollIntoView({ block: 'center', inline: 'center' });
 
 const spot = (id: string) => { const r = level.rooms.find(x => x.id === id)!; return { x: r.x + 31, y: r.y + r.h - 18 }; };
 function stand() {
@@ -74,6 +100,10 @@ function glide(pts: { x: number; y: number }[]) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   player.animate(pts.map(p => ({ left: `${p.x}px`, top: `${p.y}px` })), { duration: 260 * (pts.length - 1), easing: 'ease-in-out' });
 }
+
+/** Whether the player has put away the introduction that floats over the map on phones. */
+let read = false;
+$('tip').onclick = () => { read = true; $('tip').textContent = ''; };
 
 /* ---------- moves ---------- */
 
@@ -96,7 +126,7 @@ function incoming(after: State): Flight[] {
 }
 
 /** Applies a list of rule moves as one step that Undo takes back together. */
-function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
+function act(moves: ((s: State) => Outcome)[], works?: string): boolean {
   let s = state;
   const path = [s.at];
   for (const m of moves) {
@@ -114,9 +144,10 @@ function act(moves: ((s: State) => Outcome)[], note = ''): boolean {
   const box = level.rooms.flatMap(r => r.chests ?? []).find(b => won.includes(b.id));
   draw(box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
     : won.length ? 'The door is open for good, and you have your tiles back.'
-    : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : note);
+    : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : '');
   flights.fly(coming);
   if (path.length > 1) animateWalk(path); else stand();
+  follow(works, opened);
   if (isDone(level, state) && !isDone(level, before)) finish();
   return true;
 }
@@ -143,7 +174,7 @@ function put(tile: Tile, eq: string, slot: number) {
   const room = near(eq);
   if (!room) return;
   const quick = !!sel && 'eq' in sel;
-  if (act([go(room), s => place(level, s, tile, eq, slot)])) select(quick ? spaceAfter(eq, slot) : null);
+  if (act([go(room), s => place(level, s, tile, eq, slot)], eq)) select(quick ? spaceAfter(eq, slot) : null);
 }
 /** When filling space by space, the next empty one on the same side. */
 function spaceAfter(eq: string, slot: number): Selection {
@@ -155,7 +186,7 @@ function spaceAfter(eq: string, slot: number): Selection {
 /** Takes a tile back. A click also selects it, ready to place somewhere else. */
 function lift(eq: string, slot: number, hold: boolean) {
   const room = near(eq), tile = state.slots[eq]![slot]!;
-  if (room && act([go(room), s => take(level, s, eq, slot)])) select(hold ? { tile, from: eq } : null, hold ? HELD : '');
+  if (room && act([go(room), s => take(level, s, eq, slot)], eq)) select(hold ? { tile, from: eq } : null, hold ? HELD : '');
 }
 
 /** Walks to an equation from wherever the moves before this one left the player, and places a tile. */
@@ -168,7 +199,7 @@ const deliver = (tile: Tile, eq: string, slot: number) => (s: State): Outcome =>
 /** Drags a loose tile straight into an equation: walk to it, pick it up, walk on, place it. */
 function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean {
   const [room, i] = key.split(':') as [string, string];
-  return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)]);
+  return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)], eq);
 }
 /**
  * Drags a tile from one space to another. Taking it can close a door, so when it can be
@@ -177,13 +208,13 @@ function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean 
 function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slot: number) {
   const first = near(from);
   if (!first) return;
-  if (from === eq) { act([go(first), s => shift(level, s, eq, fromSlot, slot)]); return; }
+  if (from === eq) { act([go(first), s => shift(level, s, eq, fromSlot, slot)], eq); return; }
   const plan = (room: string) => [go(room), (s: State) => take(level, s, from, fromSlot), deliver(tile, eq, slot)];
   const works = (room: string) => {
     let s = state;
     return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
   };
-  act(plan([first, ...standingRooms(level, from)].find(works) ?? first));
+  act(plan([first, ...standingRooms(level, from)].find(works) ?? first), eq);
 }
 
 /* ---------- levels ---------- */
@@ -205,8 +236,8 @@ function enter(id: string, fresh = false) {
   level = levelById(id);
   const old = saved(level);
   state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
-  history = []; sel = null; zoomed = false;
-  flights.clear(); keep(); draw(); fit(); stand();
+  history = []; sel = null; read = false;
+  flights.clear(); keep(); draw(); fit(); stand(); centre();
   const from = prize && map.querySelector(`[data-portal="${prize}"]`);
   if (from) { flights.fly([{ tile: levelById(prize!).reward!, from: { ...middle(from), size: 42 }, earned: true }]); prize = null; }
   const porch = porchSpot(level);
@@ -348,10 +379,31 @@ document.addEventListener('pointermove', e => {
     preview();
   }
   drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
+  aim(e);
+  creep(e);
+});
+function aim(e: PointerEvent) {
+  if (!drag) return;
   const over = dropTarget(e);
   if (over !== drag.over) { drag.over?.classList.remove('over'); over?.classList.add('over'); drag.over = over; }
-});
+}
+/** Holding a tile near the edge of the map scrolls it, to reach what is out of view. */
+let creeping = 0;
+function creep(e: PointerEvent) {
+  cancelAnimationFrame(creeping);
+  const v = view.getBoundingClientRect(), edge = 36;
+  if (!drag?.ghost || e.clientY > v.bottom || e.clientX > v.right) return;
+  const push = (p: number, a: number, b: number) => (p < a + edge ? -5 : p > b - edge ? 5 : 0);
+  const dx = push(e.clientX, v.left, v.right), dy = push(e.clientY, v.top, v.bottom);
+  if (!dx && !dy) return;
+  const x = view.scrollLeft, y = view.scrollTop;
+  view.scrollBy(dx, dy);
+  if (view.scrollLeft === x && view.scrollTop === y) return;
+  aim(e);
+  creeping = requestAnimationFrame(() => creep(e));
+}
 function drop(e: PointerEvent, cancelled: boolean) {
+  cancelAnimationFrame(creeping);
   const g = drag; drag = null;
   if (!g?.ghost) return;
   g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
@@ -386,10 +438,13 @@ $('reset').onclick = () => { const was = state; enter(level.id, true); history =
 $('hint').onclick = () => { $('status').textContent = level.hint; };
 $('decimals').onclick = () => { save.decimals = !save.decimals; store(save); draw(); };
 $('zoom').onclick = () => {
-  zoomed = !zoomed; fit();
-  if (zoomed) player.scrollIntoView({ block: 'center', inline: 'center' });
+  closeUp = !zoomedIn; fit(); centre();
 };
 $('help').onclick = () => show(RULES);
+/** On phones, the buttons that don't fit in the header. */
+$('menu').onclick = () => show(`<h2>${$('title').textContent}</h2><p>${level.intro}</p><div class="menu">${
+  ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
+}</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
 $('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
 <div class="acts"><button class="go" data-do="close">Close</button></div>`);
 const idsIn = (w: World) => [w.hub, ...w.levels].map(l => l.id);
@@ -422,6 +477,7 @@ dialog.addEventListener('click', e => {
   dialog.close();
   if (id) enter(id);
   if (what === 'hub') enter(worldOf(level.id).hub.id);
+  if (what === 'press') $(b!.dataset.id!).click();
   if (what === 'reset') askReset(b!.dataset.world!);
   if (what === 'wipe') { resetWorld(b!.dataset.world!); chooseWorld(); }
   if (what === 'worlds') chooseWorld();

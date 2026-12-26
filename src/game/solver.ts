@@ -9,7 +9,7 @@ import type { Level } from './types.ts';
 import { check, type Equation, type Side } from './equation.ts';
 import { starsNow } from './stars.ts';
 import { reachableRooms, standingRooms } from './access.ts';
-import { equationOf, equationIds, made, newState, owed, settle, settles, type State } from './rules.ts';
+import { equationOf, equationIds, made, newState, openStarChest, owed, settle, settles, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[]; /** Different final positions that take the fewest steps. */ ends: number }
 
@@ -112,9 +112,11 @@ export function solve(level: Level, limit = 200_000, stars = 0, plain = false): 
       return [`forge ${id}: ${full.filter(Boolean).join(' ')} = ${tile}`, { ...s, at, inventory: [...rest, tile], slots: { ...s.slots, [id]: full } }];
     });
   }
+  const starChests = level.rooms.flatMap(r => (r.starChests ?? []).map(c => ({ id: c.id, at: r.id })));
   function next(s: State): [string, State][] {
     const out: [string, State][] = [];
     const near = reachableRooms(level, s);
+    for (const { id, at } of starChests) if (near.has(at)) { const o = openStarChest(level, { ...s, at }, id); if (o.ok) out.push([`buy ${id} from ${at}`, o.state]); }
     for (const id of forges) for (const at of standingRooms(level, id)) if (near.has(at)) out.push(...forging(id, s, at));
     for (const id of ids) if (!(id in s.opened) && !forges.includes(id)) for (const at of standingRooms(level, id)) {
       if (!near.has(at)) continue;

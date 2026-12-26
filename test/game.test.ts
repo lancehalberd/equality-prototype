@@ -12,9 +12,9 @@ import { levelById } from '../src/worlds/index.ts';
 import { slotSize, spotsIn, upright } from '../src/game/layout.ts';
 import { evaluate, tileFor, tileValue } from '../src/math/expr.ts';
 import { equal } from '../src/math/value.ts';
-import type { Level } from '../src/game/types.ts';
+import type { Floor, Level } from '../src/game/types.ts';
 
-const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
+const FLOORS = WORLDS.flatMap(w => w.floors), LEVELS = FLOORS.flatMap(f => f.levels), all = [...LEVELS, ...FLOORS.map(hubWithRewards)];
 const ok = (o: Outcome): State => { assert.ok(o.ok, o.ok ? '' : o.why); return o.state; };
 const level = (id: string) => LEVELS.find(l => l.id === id)!;
 
@@ -111,11 +111,11 @@ test('every move can be reversed', () => {
 });
 
 test('ids are unique across worlds', () => {
-  const ids = WORLDS.flatMap(w => [w.hub, ...w.levels].map(l => l.id));
+  const ids = FLOORS.flatMap(f => [f.hub, ...f.levels].map(l => l.id));
   assert.equal(new Set(ids).size, ids.length);
 });
 test('Primary World uses only arithmetic, and its levels have nothing that can be skipped', () => {
-  const w = WORLDS.find(x => x.id === 'primary')!;
+  const w = WORLDS.find(x => x.id === 'primary')!.floors[0]!;
   for (const l of [...w.levels, w.hub]) {
     const words = [...l.doors.map(d => d.eq), ...l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.vaults ?? []).map(v => v.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])].join(' ').split(' ');
     for (const x of words) assert.match(x.replace(/^\[|\]$/g, ''), /^(\d+|[-+−×÷()=<_])$/, l.id);
@@ -155,9 +155,9 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
 test('everything carved on a wall is true', () => {
   for (const l of all) for (const r of l.rooms) for (const text of r.clues ?? []) assert.ok(check(parseEquation(text), []).solved, `${l.id}: ${text}`);
 });
-const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!;
+const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!.floors[0]!, TOWER = WORLDS.find(w => w.id === 'tower')!, STARRY = [STAR_WORLD, ...TOWER.floors];
 test('every star can be taken out of a level at once, and each extra one is extra work', () => {
-  for (const l of STAR_WORLD.levels) {
+  for (const l of STARRY.flatMap(f => f.levels)) {
     const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
     assert.ok(steps.length >= 2 && steps.every((n, i) => i === 0 || n > steps[i - 1]!), `${l.id}: ${steps}`);
     assert.ok(steps[0]! <= 2, `${l.id} should be easy to finish with one star`);
@@ -165,13 +165,13 @@ test('every star can be taken out of a level at once, and each extra one is extr
 });
 test('a door is gold when nothing else could want its tiles', () => {
   // Chests hand tiles back. Only lamps, vaults and other plain doors compete for them.
-  for (const l of STAR_WORLD.levels) {
+  for (const l of STARRY.flatMap(f => f.levels)) {
     const plain = l.doors.filter(d => !d.stays).length, holders = l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.vaults ?? []), ...(r.forges ?? [])]).length;
     assert.ok(!plain || plain + holders > 1, l.id);
   }
 });
-test('at every point in the hub there are at least a quarter more stars in reach than the chests cost', () => {
-  const { hub } = STAR_WORLD, n = hub.rooms.length;
+for (const { hub } of STARRY) test(`${hub.id}: at every point there are at least a quarter more stars in reach than the chests cost`, () => {
+  const n = hub.rooms.length;
   for (let set = 1; set < 1 << n; set++) {
     const rooms = hub.rooms.filter((_, i) => set >> i & 1), ids = new Set(rooms.map(r => r.id));
     const near = new Set(ids.has(hub.start) ? [hub.start] : []);
@@ -181,6 +181,25 @@ test('at every point in the hub there are at least a quarter more stars in reach
     const cost = rooms.flatMap(r => r.starChests ?? []).reduce((a, c) => a + c.stars, 0);
     assert.ok(stars >= cost * 1.25, `${[...ids]}: ${stars} stars, cost ${cost}`);
   }
+});
+/** A floor's hub with the stars its levels give lying in their rooms, apart from the ones left out. */
+const hubWithStars = ({ hub }: Floor, without: string[]): Level => ({
+  ...hub,
+  rooms: hub.rooms.map(r => ({ ...r, tiles: [...(r.tiles ?? []), ...(r.portals ?? []).filter(p => !without.includes(p)).flatMap(p => Array<string>(mostStars(levelById(p))).fill('★'))] })),
+});
+TOWER.floors.forEach((f, i) => test(`floor ${i + 1} can be finished without its riddle and any ${i ? 'two levels' : 'one level'}, but not without stars`, () => {
+  const riddles = f.levels.filter(hasRiddles).map(l => l.id), rest = f.levels.map(l => l.id).filter(id => !riddles.includes(id));
+  assert.equal(riddles.length, 1);
+  for (const a of rest) for (const b of i ? rest : [a]) assert.ok(solve(hubWithStars(f, [...riddles, a, b])).steps, `stuck without ${a} and ${b}`);
+  assert.equal(solve(hubWithStars(f, f.levels.map(l => l.id))).steps, null);
+}));
+test('the tower adds operators floor by floor, with at most one star chest in a level', () => {
+  TOWER.floors.forEach((f, i) => {
+    const text = JSON.stringify([f.hub, ...f.levels].map(l => [l.doors.map(d => d.eq), l.rooms.map(r => [r.tiles, r.vaults, r.chests, r.lamps, r.clues, r.starChests])]));
+    if (i < 1) assert.ok(!/[×()]/.test(text));
+    if (i < 2) assert.ok(!/[÷<>]/.test(text) && !f.levels.some(l => l.rooms.some(r => r.forges)));
+    for (const l of f.levels) assert.ok(l.rooms.flatMap(r => r.chests ?? []).filter(c => c.tiles.includes('★')).length <= 1, l.id);
+  });
 });
 test('a lamp counts only while its equation is true, and stars never go in equations', () => {
   const l = level('s-lamp');
@@ -251,7 +270,7 @@ test('arrivals account for every tile gained, and say where it came from', () =>
   let seed = 7;
   const pick = <T>(list: T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length]!;
   let earned = 0;
-  for (const level of WORLDS.flatMap(w => w.levels)) {
+  for (const level of LEVELS) {
     let s = newState(level);
     for (let i = 0; i < 12000; i++) {
       const room = pick(level.rooms), eq = pick(equationIds(level)), row = s.slots[eq]!, slot = pick([...row.keys()]);

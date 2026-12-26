@@ -69,6 +69,8 @@ function build(t: Template): Level | null {
     v.eq = `${found.join(' ')} =${open}`;
     pool.push(...found.filter(w => w.startsWith('[')).map(w => w.slice(1, -1)));
   }
+  // Something a forge could make counts as one of the tiles.
+  for (const r of l.rooms) for (const f of r.forges ?? []) { const g = sample(sideOf(f.eq.split('=')[0]!), pool); if (!g?.whole) return null; pool.push(String(g.value)); }
   // Doors and chests: aim for a value that some of the tiles can make.
   for (const e of [...l.doors, ...l.rooms.flatMap(r => [...(r.chests ?? []), ...(r.lamps ?? [])])]) {
     if (!e.eq.includes('@')) continue;
@@ -83,7 +85,7 @@ function build(t: Template): Level | null {
 }
 
 const describe = (l: Level) => [
-  ...l.rooms.map(r => `  ${r.id}: ${[...(r.tiles ?? []), ...(r.vaults ?? []).map(v => `{${v.id} ${v.eq}}`), ...(r.lamps ?? []).map(v => `*${v.id} ${v.eq}*`), ...(r.chests ?? []).map(c => `<${c.id} ${c.eq} holds ${c.tiles.join(' ')}>`)].join('  ')}`),
+  ...l.rooms.map(r => `  ${r.id}: ${[...(r.tiles ?? []), ...(r.vaults ?? []).map(v => `{${v.id} ${v.eq}}`), ...(r.lamps ?? []).map(v => `*${v.id} ${v.eq}*`), ...(r.forges ?? []).map(v => `^${v.id}^`), ...(r.chests ?? []).map(c => `<${c.id} ${c.eq} holds ${c.tiles.join(' ')}>`)].join('  ')}`),
   ...l.doors.map(d => `  ${d.id} ${d.a}-${d.b}${d.twoWay ? ' two-way' : ''}${d.stays ? ' stays' : ''}: ${d.eq}`),
 ];
 /** Levels with extra stars: getting out should be easy, and leaving with every star should take a different plan. */
@@ -92,8 +94,11 @@ function judgeStars(l: Level) {
   const held = l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.chests ?? []).flatMap(c => c.tiles), ...(r.vaults ?? []).flatMap(v => v.eq.match(/\[\d+\]/g) ?? []).map(x => x.slice(1, -1))]);
   if ([...l.doors, ...l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.chests ?? [])])].some(e => held.includes(e.eq.split(' = ')[1] ?? ''))) return;
   const most = mostStars(l), limit = template!.limit ?? 3000, all = solve(l, limit, most);
-  if (!all.steps) return;
+  if (!all.steps || all.steps.length > (template!.longest ?? Infinity)) return;
   solvable++;
+  // Everything that isn't a star should be needed for them.
+  const used = all.steps.join(' ');
+  if (l.rooms.some(r => [...(r.vaults ?? []), ...(r.forges ?? []), ...(r.chests ?? [])].some(e => !new RegExp(`\\b${e.id}[LR]?\\b`).test(used)))) return;
   if (all.steps.length < (best[7]?.score ?? 0) - 3) return;
   const steps = Array.from({ length: most }, (_, i) => solve(l, limit, i + 1).steps!.length), one = solve(l, limit, 1);
   // Good ways out that turn out to be wrong for the stars.

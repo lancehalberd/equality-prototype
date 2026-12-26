@@ -6,7 +6,7 @@ import { mostStars } from '../src/game/stars.ts';
 
 const only = process.argv[2];
 const show = (steps: string[] | null) => (steps ? `${steps.length} steps` : 'NO SOLUTION');
-for (const w of WORLDS) for (const l of [...w.levels, hubWithRewards(w)]) {
+for (const w of WORLDS) for (const l of w.floors.flatMap(f => [...f.levels, hubWithRewards(f)])) {
   if (only && only !== w.id && only !== l.id) continue;
   const r = analyse(l, { limit: 60_000 });
   console.log(`\n${l.id} ${l.title}: ${show(r.steps)} (${r.explored} states, ${r.finishes} ways to finish)`);

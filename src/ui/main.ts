@@ -1,8 +1,8 @@
 /** Input, animation and moving between levels. */
 import { STAR, type Tile } from '../math/expr.ts';
 import { format } from '../math/value.ts';
-import type { Level, World } from '../game/types.ts';
-import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
+import type { Floor, Level, World } from '../game/types.ts';
+import { exists, floorOf, isHub, levelById, levelsOf, nextFloor, WORLDS, worldOf } from '../worlds/index.ts';
 import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
 import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, settle, settles, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
@@ -18,7 +18,7 @@ player.innerHTML = PLAYER;
 const flights = makeFlights(tray);
 
 const save = load();
-let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null;
+let level: Level = WORLDS[0]!.floors[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null;
 /** Close up or the whole map, once the player has chosen. Until then, close up only where the whole map is too small to play on. */
 let closeUp: boolean | null = null, zoomedIn = false, scale = 1;
 
@@ -56,6 +56,21 @@ function arrange() {
 arrange();
 PHONE.addEventListener('change', arrange);
 
+/** Floors count from 1. The first is always open, and the others once the floor below is finished. */
+const numberOf = (f: Floor) => worldOf(f.hub.id).floors.indexOf(f) + 1;
+const isReached = (f: Floor) => { const below = nextFloor(f.hub.id, -1); return !below || f === floorOf(level.id) || save.done.includes(below.hub.id); };
+/** What the way out of a level leads back to. */
+const homeName = () => (worldOf(level.id).floors.length > 1 ? `floor ${numberOf(floorOf(level.id))}` : 'the house');
+const LOCK = '<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M5 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="currentColor" stroke-width="3"/><rect x="1" y="10" width="18" height="13" rx="3" fill="currentColor"/></svg>';
+function floorsHtml(): string {
+  const { floors } = worldOf(level.id), here = floorOf(level.id);
+  return floors.length < 2 ? '' : floors.map((f, i) => `<button type="button" data-floor="${i}" ${f === here ? 'aria-current="true"' : ''} ${isReached(f) ? '' : `disabled aria-label="Floor ${i + 1}, not reached yet"`}>${isReached(f) ? '' : LOCK}<span>Floor </span>${i + 1}</button>`).join('');
+}
+$('floors').onclick = e => {
+  const f = worldOf(level.id).floors[Number((e.target as Element).closest<HTMLElement>('button')?.dataset.floor ?? NaN)];
+  if (f && f !== floorOf(level.id)) enter(f.hub.id);
+};
+
 /** Round, so that it can't be taken for a times tile. A tap anywhere on the text works too. */
 const CLOSE = '<button type="button" aria-label="Dismiss"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14"/><path d="M9.500 9.500l9 9m0-9l-9 9"/></svg></button>';
 /** Whether the note is shown over the map: only for a hint that was asked for, or the reason a move was refused. */
@@ -79,8 +94,9 @@ function draw(note = '', tell = false) {
   if (drawn) for (const [id, t] of results()) if (t && t.dataset.tile !== made.get(id)) t.classList.add('struck');
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
+  $('floors').innerHTML = isHub(level) ? floorsHtml() : '';
   $('reset').hidden = isHub(level);
-  document.body.dataset.world = worldOf(level.id).id;
+  document.body.dataset.world = worldOf(level.id).id; document.body.dataset.floor = String(numberOf(floorOf(level.id)));
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
   telling = tell && !!note;
@@ -262,7 +278,7 @@ function saved(l: Level): State | undefined {
   const old = save.states[l.id];
   if (!old || save.shapes?.[l.id] === shapeOf(l)) return old;
   if (!isHub(l)) return undefined;
-  const s = newState(l, worldOf(l.id).levels.filter(x => save.done.includes(x.id)).flatMap(x => x.reward ?? Array<Tile>(save.stars?.[x.id] ?? 1).fill(STAR)));
+  const s = newState(l, floorOf(l.id).levels.filter(x => save.done.includes(x.id)).flatMap(x => x.reward ?? Array<Tile>(save.stars?.[x.id] ?? 1).fill(STAR)));
   const been = l.doors.filter(d => d.stays && old.seen.includes(d.b)).map((d): [string, (Tile | null)[]] => [d.id, []]);
   return settle(l, { ...s, opened: Object.fromEntries(been) });
 }
@@ -280,6 +296,10 @@ function enter(id: string, fresh = false) {
   const porch = porchSpot(level);
   if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
 }
+function goDown() {
+  if (!route(level, state, level.start)) return draw('A closed door is between you and the stairs.', true);
+  enter(nextFloor(level.id, -1)!.hub.id);
+}
 function leave() {
   if (!route(level, state, level.start)) return draw('A closed door is between you and the way out.', true);
   show('<h2>Leave this level?</h2><p>Your progress here is saved. Come back through the same archway to carry on.</p><div class="acts"><button class="go" data-do="close">Stay</button><button class="plain" data-do="hub">Leave</button></div>');
@@ -290,8 +310,12 @@ function show(html: string) { $('dialogBody').innerHTML = html; if (!dialog.open
 /** What a level just finished has won, until it has been seen arriving in the hub. */
 let prize: { id: string; tiles: Tile[] } | null = null;
 function finish() {
-  const { hub } = worldOf(level.id);
+  const { hub } = floorOf(level.id);
   if (isHub(level)) {
+    if (!save.done.includes(level.id)) { save.done.push(level.id); store(save); $('floors').innerHTML = floorsHtml(); }
+    const up = nextFloor(level.id, 1);
+    if (up) { show(`<h2>Stairs to floor ${numberOf(up)}</h2><p>They stay open, so you can come back down whenever you like. Tiles and stars stay on their own floor.</p><div class="acts"><button class="go" data-do="up">Go up</button><button class="plain" data-do="close">Stay here</button></div>`); return; }
+    if (nextFloor(level.id, -1)) { show('<h2>You reached the top</h2><p>That’s the last floor for now.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>'); return; }
     show('<h2>You’re out</h2><p>That’s the last door in this world. The next zone would start here.</p><div class="acts"><button class="go" data-do="close">Keep exploring</button></div>');
     return;
   }
@@ -309,10 +333,10 @@ function finish() {
     prize = { id: level.id, tiles: won };
   }
   if (givesStars(level)) {
-    const text = won.length ? `You won ${won.length === 1 ? 'a star' : `${won.length} stars`}${best ? ' more' : ''} to use in the house.` : `You’ve already taken ${best} ${best === 1 ? 'star' : 'stars'} from this level.`;
+    const text = won.length ? `You won ${won.length === 1 ? 'a star' : `${won.length} stars`}${best ? ' more' : ''} to use on ${homeName()}.` : `You’ve already taken ${best} ${best === 1 ? 'star' : 'stars'} from this level.`;
     const more = now < most ? ' You can stay and go after the rest, or come back another time.' : '';
     setTimeout(() => show(`<h2>${now === most ? 'Every star!' : 'Level complete'}</h2><p class="tally">${starRow(now, most)}</p><p>${text}${more}</p>
-<div class="acts"><button class="go" data-do="hub">Back to the house</button>${now < most ? '<button class="plain" data-do="close">Stay</button>' : ''}</div>`), 550);
+<div class="acts"><button class="go" data-do="hub">Back to ${homeName()}</button>${now < most ? '<button class="plain" data-do="close">Stay</button>' : ''}</div>`), 550);
     return;
   }
   const r = level.reward!;
@@ -335,7 +359,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
 <li>A forge works out what’s on its left and makes it into a single tile, which you can take. The tiles you used stay locked in until you bring back a tile of the same value.</li>
 <li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional.</li>
-<li>In Star World, stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
+<li>Where levels give stars, the stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
 
@@ -364,7 +388,7 @@ function preview() {
 }
 
 function press(el: Element | null) {
-  const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-room],[data-id]');
+  const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-down],[data-room],[data-id]');
   if (!t) return;
   const d = t.dataset;
   if (d.star) return openWithStars(d.star);
@@ -395,6 +419,7 @@ function press(el: Element | null) {
     if (state.at !== home && !act([go(home)])) return;
     enter(id);
   } else if ('leave' in d) leave();
+  else if ('down' in d) goDown();
   else if (d.room) walkTo(d.room);
 }
 
@@ -505,9 +530,13 @@ $('help').onclick = () => show(RULES);
 $('menu').onclick = () => show(`<h2>${$('title').textContent}</h2><p>${level.intro}</p><div class="menu">${
   ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
 }</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
-$('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
+$('levels').onclick = () => {
+  const { floors } = worldOf(level.id);
+  const pick = (l: Level, i: number) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`;
+  show(`<h2>All levels</h2><p>For testing: jump straight into any level${floors.length > 1 ? ' or floor' : ''}.</p>${floors.map((f, i) => (floors.length > 1 ? `<button class="pick floor" data-level="${f.hub.id}">Floor ${i + 1}</button>` : '') + f.levels.map(pick).join('')).join('')}
 <div class="acts"><button class="go" data-do="close">Close</button></div>`);
-const idsIn = (w: World) => [w.hub, ...w.levels].map(l => l.id);
+};
+const idsIn = (w: World) => w.floors.flatMap(f => [f.hub, ...f.levels]).map(l => l.id);
 /** Whether anything in a level has been moved or opened since it was first entered. */
 const touched = (id: string) => { const s = save.states[id]; return !!s && (Object.keys(s.opened).length > 0 || JSON.stringify(s.slots) !== JSON.stringify(newState(levelById(id)).slots)); };
 const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || touched(id));
@@ -522,14 +551,14 @@ function resetWorld(id: string) {
   for (const x of ids) { delete save.states[x]; delete save.stars?.[x]; }
   if (prize && ids.includes(prize.id)) prize = null;
   delete save.last?.[id];
-  if (worldOf(level.id) === w) enter(w.hub.id, true); else store(save);
+  if (worldOf(level.id) === w) enter(w.floors[0]!.hub.id, true); else store(save);
 }
 
-const stars = (w: World) => (givesStars(w.levels[0]!) ? `, ${w.levels.reduce((n, l) => n + (save.stars?.[l.id] ?? 0), 0)} of ${w.levels.reduce((n, l) => n + mostStars(l), 0)} stars` : '');
+const stars = (w: World) => (givesStars(levelsOf(w)[0]!) ? `, ${levelsOf(w).reduce((n, l) => n + (save.stars?.[l.id] ?? 0), 0)} of ${levelsOf(w).reduce((n, l) => n + mostStars(l), 0)} stars` : '');
 function chooseWorld() {
   show(`<h2>Choose a world</h2>${WORLDS.map(w => {
-    const got = w.levels.filter(l => save.done.includes(l.id)).length;
-    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${w.levels.length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
+    const got = levelsOf(w).filter(l => save.done.includes(l.id)).length;
+    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.floors[0]!.hub.id}"><b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${levelsOf(w).length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span></button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
   }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
 }
 $('worlds').onclick = chooseWorld;
@@ -539,7 +568,8 @@ dialog.addEventListener('click', e => {
   if (!what && !id) return;
   dialog.close();
   if (id) enter(id);
-  if (what === 'hub') enter(worldOf(level.id).hub.id);
+  if (what === 'hub') enter(floorOf(level.id).hub.id);
+  if (what === 'up') enter(nextFloor(level.id, 1)!.hub.id);
   if (what === 'press') $(b!.dataset.id!).click();
   if (what === 'reset') askReset(b!.dataset.world!);
   if (what === 'wipe') { resetWorld(b!.dataset.world!); chooseWorld(); }
@@ -555,5 +585,5 @@ watchSize.observe(view);
 
 // Saves from before there were worlds have no `last`. They, and new players, get to pick.
 const unasked = !save.last;
-enter(exists(save.where) ? save.where : WORLDS[0]!.hub.id);
+enter(exists(save.where) ? save.where : WORLDS[0]!.floors[0]!.hub.id);
 if (unasked) chooseWorld();

@@ -8,7 +8,7 @@ import { doorSize, floorSpot, slotSize, spotsIn, stacks } from '../game/layout.t
 import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
 import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
-import { isHub, levelById, worldOf } from '../worlds/index.ts';
+import { floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
 
 export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
 
@@ -45,10 +45,12 @@ export const previewHtml = (t: Tile, swap: boolean) =>
 
 const PADLOCK = '<svg class="pad" viewBox="0 0 20 24" aria-hidden="true"><path d="M5 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="#fff" stroke-width="3"/><rect x="1" y="10" width="18" height="13" rx="3" fill="#ffc933"/><path d="M10 14v5" stroke="#1a2a78" stroke-width="3" stroke-linecap="round"/></svg>';
 const STAIRS = '<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28 28 0 0 1 56 0v28z" fill="#fffdf6"/><path d="M11 60V33a21 21 0 0 1 42 0v27z" fill="#7fd0ea"/><circle cx="38" cy="28" r="9" fill="#ffc933"/><path d="M11 47q12-11 23-3t19-3v19H11z" fill="#0b6b56"/><path d="M26 60q3-10 9-14l4 1q-4 6-1 13z" fill="#ffe9b8"/></svg>';
+const steps = (way: string) => `<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28 28 0 0 1 56 0v28z" fill="#fffdf6"/><path d="M11 60V33a21 21 0 0 1 42 0v27z" fill="#1a2a78"/><path d="${way}" fill="#ffc933"/></svg>`;
+const STEPS = steps('M11 60v-7h11v-8h10v-8h10v-8h11v31z'), STEPS_DOWN = steps('M53 60v-7H42v-8H32v-8H22v-8H11v31z');
 export const PLAYER = '<svg viewBox="0 0 46 62" aria-hidden="true"><ellipse cx="23" cy="56" rx="17" ry="5" fill="#0b154866"/><path d="M8 54q0-26 15-26t15 26q-15 5-30 0z" fill="#0b6b56"/><path d="M23 28q15 0 15 26-6 2-11 2.400 4-16-4-28.400z" fill="#084f40"/><path d="M16 41h14M16 47h14" stroke="#ffc933" stroke-width="3.500" stroke-linecap="round"/><circle cx="23" cy="20" r="12" fill="#ffd9b8"/><path d="M10 19Q9 5 23 5t13 14q-6-6-13-5.500T10 19z" fill="#43163f"/><circle cx="19" cy="21" r="1.800" fill="#1a2a78"/><circle cx="28" cy="21" r="1.800" fill="#1a2a78"/><path d="M20 26q3.500 2.500 7 0" fill="none" stroke="#1a2a78" stroke-width="1.600" stroke-linecap="round"/></svg>';
 
 function arch(id: string, done: boolean, got: number): string {
-  const l = levelById(id), n = worldOf(id).levels.indexOf(l) + 1;
+  const l = levelById(id), n = floorOf(id).levels.indexOf(l) + 1;
   if (givesStars(l)) {
     const of = mostStars(l), w = 17, all = got >= of;
     return `<button type="button" class="arch" data-portal="${id}" aria-label="Level ${n}, ${esc(l.title)}. ${got} of ${of} stars">
@@ -208,18 +210,19 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
 ${r.clues ? at('clues', `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>`) : ''}
 ${each(r.chests, b => b.id, b => chest(c, b))}${each(r.vaults, v => v.id, v => vault(c, v.id))}${each(r.lamps, v => v.id, v => lamp(c, v.id))}${each(r.forges, v => v.id, v => forge(c, v.id))}
 ${each(r.portals, p => p, p => arch(p, c.done.includes(p), c.stars[p] ?? 0))}${each(r.starChests, b => b.id, b => starChest(c, b))}
-${r.goal ? at('goal', `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>`) : ''}</div>`;
+${r.goal ? at('goal', `<button type="button" class="goal" data-room="${r.id}">${isHub(c.level) && nextFloor(c.level.id, 1) ? STEPS : STAIRS}${isHub(c.level) ? (nextFloor(c.level.id, 1) ? 'Stairs up' : 'The way out') : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>`) : ''}</div>`;
 }
 
-/** The doorway back to the hub, on the outside wall of the start room, level with where the player stands. */
+/** The doorway back to the hub, or from a hub to the floor below, on the outside wall of the start room, level with where the player stands. */
 export function porchSpot(level: Level): { x: number; y: number; w: number; h: number } | null {
-  if (isHub(level)) return null;
+  if (isHub(level) && !nextFloor(level.id, -1)) return null;
   const r = level.rooms.find(x => x.id === level.start)!, w = 72, h = 92;
   return { x: level.entrance === 'right' ? r.x + r.w : r.x - w, y: r.y + r.h - h, w, h };
 }
 function porch(level: Level): string {
   const p = porchSpot(level);
   if (!p) return '';
+  if (isHub(level)) return `<button type="button" class="porch" data-down aria-label="Stairs down to floor ${worldOf(level.id).floors.indexOf(floorOf(level.id))}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">${STEPS_DOWN}Down</button>`;
   return `<button type="button" class="porch" data-leave aria-label="Leave, back to the house" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">
 <svg viewBox="0 0 60 64" aria-hidden="true"><path d="M2 64V30a28 28 0 0 1 56 0v34z" fill="#fffdf6"/><path d="M9 64V31a21 21 0 0 1 42 0v33z" fill="#43163f"/><path d="M17 38L30 26l13 12v17H17z" fill="#ffc933"/><path d="M12 40l18-17 18 17" fill="none" stroke="#fffdf6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="43" width="8" height="12" fill="#43163f"/></svg>Leave</button>`;
 }

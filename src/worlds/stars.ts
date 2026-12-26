@@ -5,7 +5,7 @@
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
 
-const LEVELS: LevelPlan[] = [
+export const LEVELS: LevelPlan[] = [
   {
     id: 's-lamp', title: 'Leave a light on',
     intro: 'A lamp’s star shines while its equation is true. Leave the level with the lamp still lit, and the star is yours.',
@@ -192,5 +192,5 @@ const HUB: LevelPlan = {
 export const STARS: World = {
   id: 'stars', name: 'Star World',
   about: 'An experiment. Seven levels with extra stars to go after, four with picture riddles, three with a tile forge, and a hub that doesn’t need them all.',
-  hub: arrange(HUB), levels: LEVELS.map(arrange),
+  floors: [{ hub: arrange(HUB), levels: LEVELS.map(arrange) }],
 };

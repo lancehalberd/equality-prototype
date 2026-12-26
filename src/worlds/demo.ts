@@ -144,5 +144,5 @@ const HUB: LevelPlan = {
 export const DEMO: World = {
   id: 'demo', name: 'Demo World',
   about: 'A short tour of every mechanic, including powers, roots, π and e.',
-  hub: arrange(HUB), levels: LEVELS.map(arrange),
+  floors: [{ hub: arrange(HUB), levels: LEVELS.map(arrange) }],
 };

@@ -10,6 +10,6 @@ export function load(): Save {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Save | null;
     if (s && Array.isArray(s.done) && s.states) return s;
   } catch { /* unreadable or blocked: start fresh */ }
-  return { where: 'p-hub', done: [], states: {} };
+  return { where: 't1-hub', done: [], states: {} };
 }
 export function store(s: Save) { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* blocked */ } }

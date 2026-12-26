@@ -14,7 +14,8 @@ Needs Node 22.18 or newer.
 
 ## Where things are
 
-- `src/worlds/`: the worlds, each a hub and its levels. Start here to make a level.
+- `src/worlds/`: the worlds, each made of floors, and each floor a hub and its levels. Start here to make a level.
+  `tower.ts` is the main game.
 - `src/game/layout.ts`: turns rooms on a grid into sizes and positions.
 - `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
 - `scripts/templates.ts`: outlines the puzzle finder fills in.
@@ -94,6 +95,17 @@ set `entrance: 'right'` on the level.
 
 Run `npm run solve` after a change. It lists the shortest route, which is a quick
 way to spot shortcuts you did not intend.
+
+## Floors
+
+A world is a list of `floors`, each a hub with its own levels, tiles and stars. Reaching the `goal`
+room of a hub opens the next floor for good. Give that room's door `stays: true`. Worlds with more than one
+floor get a floor switcher, and stairs down in place of the way out of the start room.
+
+Primary Tower keeps to these rules, and tests check them: each floor adds operators to the one below, has
+one riddle level, and can be finished without that riddle and any other level (any other two above floor 1).
+A level has at most one chest with a star in it. Use other chests freely, and before adding a room that
+would only act as one.
 
 ## Finding puzzles
 

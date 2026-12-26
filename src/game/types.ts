@@ -97,11 +97,16 @@ export interface Level {
   surprise?: boolean;
 }
 
-/** A hub and the levels inside it. */
+/** A hub and the levels inside it. Its tiles and stars stay on it. */
+export interface Floor {
+  hub: Level;
+  levels: Level[];
+}
+
+/** One or more floors. Finishing a floor's hub opens the stairs to the next, for good. */
 export interface World {
   id: string;
   name: string;
   about: string;
-  hub: Level;
-  levels: Level[];
+  floors: Floor[];
 }

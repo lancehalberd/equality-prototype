@@ -133,7 +133,8 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
   for (const l of riddles) {
     for (const c of l.rooms.flatMap(r => r.chests ?? [])) if (c.riddle) assert.deepEqual(c.tiles, ['★'], l.id);
     const out = l.doors.find(d => l.rooms.some(r => r.goal && (r.id === d.a || r.id === d.b)))!;
-    assert.ok(out.stays && out.eq.includes(':') && (out.a === l.start || out.b === l.start), l.id);
+    // Its tiles can only be needed elsewhere if there are lamps to light.
+    assert.ok((out.stays || l.rooms.some(r => r.lamps)) && out.eq.includes(':') && (out.a === l.start || out.b === l.start), l.id);
     // Easier than any chest: every picture on it has its value carved beside it, with nothing to work out.
     const given = l.rooms.find(r => r.id === l.start)!.clues!.map(c => c.split(' = ')[0]!);
     for (const t of out.eq.split(' ')) if (t.includes(':')) assert.ok(given.includes(t), `${l.id}: ${t}`);
@@ -141,7 +142,7 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
   // No plain arithmetic either: every equation shows a picture, or can't be solved without a picture tile.
   for (const l of riddles) {
     const plain = l.rooms.flatMap(r => r.tiles ?? []).filter(t => !t.includes(':'));
-    for (const { id, eq } of [...l.doors, ...l.rooms.flatMap(r => r.chests ?? [])]) {
+    for (const { id, eq } of [...l.doors, ...l.rooms.flatMap(r => [...(r.chests ?? []), ...(r.lamps ?? [])])]) {
       if (eq.includes(':')) continue;
       const parsed = parseEquation(eq);
       const solvable = (row: (string | null)[], left: string[]): boolean => row.length === parsed.slotSides.length ? check(parsed, row).solved
@@ -211,6 +212,11 @@ test('a door for stars counts the ones already spent, and uses none up', () => {
   const s = ok(walk(l, { ...spent, inventory: [...spent.inventory, '★'] }, l.start)), t = ok(place(l, ok(walk(l, s, l.start)), '2', 'h1', 0));
   assert.ok(walk(l, t, 'riddle').ok);
   assert.equal(has(t).split('★').length - 1, 6);
+});
+test('Gallery has many ways out, but only one that leaves both lamps lit, using every tile', () => {
+  const l = level('t2-sides'), ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;
+  assert.ok(ends[0]! >= 4 && ends[2] === 1, `${ends}`);
+  assert.equal(s.flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length);
 });
 test('the tower adds operators floor by floor, with at most one star chest in a level', () => {
   TOWER.floors.forEach((f, i) => {

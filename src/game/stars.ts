@@ -6,8 +6,8 @@ import { STAR } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { lampsOf, result, type State } from './rules.ts';
 
-/** Levels with riddles offer no hints. */
-export const hasRiddles = (l: Level) => l.rooms.some(r => r.chests?.some(c => c.riddle));
+/** Levels about reading pictures from the examples on the wall. They offer no hints. */
+export const hasRiddles = (l: Level) => l.rooms.some(r => r.clues?.length);
 export const givesStars = (l: Level) => !l.reward;
 export const isLit = (l: Level, s: State, lamp: string) => result(l, s, lamp).solved;
 /** What the player would leave with right now. */

@@ -109,13 +109,14 @@ const SECOND: LevelPlan[] = [
   },
   reuse('s-full', 't2-full'),
   {
-    id: 't2-sides', title: 'Gallery', intro: 'A riddle, if you want one. Some of these pictures are tiles, so you can carry them.', hint: '',
+    id: 't2-sides', title: 'Gallery', intro: 'A riddle, if you want one. Some of these pictures are tiles. There are enough for everything here, but only just.', hint: '',
     start: 'a',
+    // Many ways out, fewer with one lamp lit, and only one with both, which takes every tile: 5 + 1, 4 × 2 and 3 × 6.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '×', 'triangle:3', 'pentagon:5', 'hexagon:6', 'octagon:8'], lamps: [{ id: 'l1', eq: 'heptagon:7 + square:4 = _ _ _' }], chests: [{ id: 'c1', eq: '_ × _ = 40', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['1', '2', '+', '×', 'triangle:3', 'square:4', 'pentagon:5', 'hexagon:6'], lamps: [{ id: 'l1', eq: 'octagon:8 = _ _ _' }, { id: 'l2', eq: '_ × _ = 18' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'triangle:3 + triangle:3 = _ _ _', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'triangle:3 + triangle:3 = _ _ _' }],
   },
 ];
 

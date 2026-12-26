@@ -10,7 +10,7 @@ const byId = new Map(WORLDS.flatMap(w => [w.hub, ...w.levels].map(l => [l.id, { 
 export const exists = (id: string) => byId.has(id);
 export const levelById = (id: string): Level => byId.get(id)!.level;
 export const worldOf = (id: string): World => byId.get(id)!.world;
-export const isHub = (l: Level) => worldOf(l.id).hub === l;
+export const isHub = (l: Level) => worldOf(l.id).hub.id === l.id;
 
 /**
  * The hub as the solver sees it: everything a room's levels can win is lying in that room. Star

@@ -63,6 +63,12 @@ only hold stars, and tests check that no level or hub needs one.
 
 `narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
 
+Use `stays: true` for any door whose tiles nothing else wants. Making the player take them
+back by hand is only worth it when a lamp, a vault or another plain door competes for them.
+
+Rooms stand in one column on upright screens, with the finish at the top. If the doors branch
+so that they can't, give the level an `upright` grid, as the hubs do.
+
 Players can leave spaces blank, so a door like `_ _ _ = 5` opens with just a 5. To force
 an operator, carve it: `_ + _ = 5`. Give a room `glass: true` to show what is
 inside before the player gets there. Set `surprise: true` on a level to hide its reward.

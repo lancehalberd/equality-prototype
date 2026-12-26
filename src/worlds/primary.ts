@@ -162,6 +162,7 @@ const HUB: LevelPlan = {
   intro: 'Each archway leads to a level with its own clean set of tiles. Finish one to win a tile you keep here.',
   hint: 'The library door can be opened by more than one pair of numbers. For the gate, think of 9 × 9.',
   start: 'court', entrance: 'left',
+  upright: { gate: [0, 0], court: [0, 1], library: [0, 2], tower: [1, 0], workshop: [1, 1] },
   rooms: [
     { id: 'library', name: 'Library', cell: [0, 0], portals: ['p-brackets', 'p-vault', 'p-pinch'], vaults: [{ id: 'v1', eq: '[6] [+] [5] = _ _ _' }], glass: true },
     { id: 'court', name: 'Courtyard', cell: [0, 1], tiles: ['3'], portals: ['p-start', 'p-chest', 'p-order'] },

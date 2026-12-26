@@ -156,7 +156,7 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   const cls = r.id === c.s.at ? 'here' : near.has(r.id) ? 'near' : 'far';
   const tiles = (r.tiles ?? []).map((t, i) => (c.s.picked.includes(`${r.id}:${i}`) ? '' : tileHtml(t, `data-pick="${r.id}:${i}"`, `${say(t)}. Pick up`))).join('');
   return `<div class="room ${cls}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}
-${r.clues ? `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>` : ''}${tiles && `<div class="row" style="gap:10px">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.lamps ?? []).map(v => lamp(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p), c.stars[p] ?? 0)).join('')}${(r.starChests ?? []).map(b => starChest(c, b)).join('')}
+${r.clues ? `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>` : ''}${tiles && `<div class="row loose">${tiles}</div>`}${(r.chests ?? []).map(b => chest(c, b)).join('')}${(r.vaults ?? []).map(v => vault(c, v.id)).join('')}${(r.lamps ?? []).map(v => lamp(c, v.id)).join('')}${(r.portals ?? []).map(p => arch(p, c.done.includes(p), c.stars[p] ?? 0)).join('')}${(r.starChests ?? []).map(b => starChest(c, b)).join('')}
 ${r.goal ? `<button type="button" class="goal" data-room="${r.id}">${STAIRS}${isHub(c.level) ? 'The way out' : givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) + 'Finish' : 'Finish'}</button>` : ''}</div>`;
 }
 

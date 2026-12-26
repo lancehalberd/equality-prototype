@@ -9,6 +9,7 @@ import { equationIds, newState, pickUp, openStarChest, place, shift, take, walk,
 import { arrivals } from '../src/game/arrivals.ts';
 import { mostStars, starsNow } from '../src/game/stars.ts';
 import { levelById } from '../src/worlds/index.ts';
+import { upright } from '../src/game/layout.ts';
 import type { Level } from '../src/game/types.ts';
 
 const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
@@ -153,6 +154,13 @@ test('every star can be taken out of a level at once, and each extra one is extr
     assert.ok(steps[0]! <= 2, `${l.id} should be easy to finish with one star`);
   }
 });
+test('a door is gold when nothing else could want its tiles', () => {
+  // Chests hand tiles back. Only lamps, vaults and other plain doors compete for them.
+  for (const l of STAR_WORLD.levels) {
+    const plain = l.doors.filter(d => !d.stays).length, holders = l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.vaults ?? [])]).length;
+    assert.ok(!plain || plain + holders > 1, l.id);
+  }
+});
 test('at every point in the hub there are at least a quarter more stars in reach than the chests cost', () => {
   const { hub } = STAR_WORLD, n = hub.rooms.length;
   for (let set = 1; set < 1 << n; set++) {
@@ -180,8 +188,15 @@ test('a star chest uses up its stars and gives its tiles once', () => {
   assert.equal(openStarChest(l, t, 'k2').ok, false);
   assert.deepEqual(arrivals(l, s, t), [{ tile: '6', from: { chest: 'k1', index: 0 }, earned: true }]);
 });
+test('on an upright screen, levels are one column with the finish on top', () => {
+  for (const l of LEVELS.map(upright)) {
+    assert.equal(new Set(l.rooms.map(r => r.x)).size, 1, l.id);
+    assert.equal(l.rooms.find(r => r.goal)!.y, 0, l.id);
+    assert.ok(l.rooms.every(r => r.w <= 540), `${l.id} is ${l.rooms[0]!.w} wide`);
+  }
+});
 test('rooms in every level are clear of each other', () => {
-  for (const l of all) for (const a of l.rooms) for (const b of l.rooms) if (a !== b)
+  for (const l of [...all, ...all.map(upright)]) for (const a of l.rooms) for (const b of l.rooms) if (a !== b)
     assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${l.id}: ${a.id} ${b.id}`);
 });
 

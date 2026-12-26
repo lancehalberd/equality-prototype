@@ -26,7 +26,7 @@ const LEVELS: LevelPlan[] = [
       { id: 'a', cell: [0, 0], tiles: ['2', '4', '7', '+', '×'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 30', tiles: ['★'] }, { id: 'c2', eq: '_ _ _ _ _ = 18', tiles: ['(', ')'] }, { id: 'c3', eq: '_ _ _ _ _ _ _ = 22', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ = 15' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ = 15', stays: true }],
   },
   {
     id: 's-share', title: 'Shared out',
@@ -95,41 +95,41 @@ const LEVELS: LevelPlan[] = [
     id: 's-legs', title: 'Menagerie', intro: 'The wall shows you how to read the pictures. Riddles are extra, so you can leave whenever you like.', hint: '',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], narrow: true, clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['2', '5', '6', '7', '+', '×'], chests: [{ id: 'c1', eq: 'ant:6 + bird:2 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: 'spider:8 + ant:6 + snake:0 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['2', '5', '6', '7', '+', '×'], chests: [{ id: 'c1', eq: 'ant:6 + bird:2 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: 'spider:8 + ant:6 + snake:0 = _ _ _', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 12' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 12', stays: true }],
   },
   {
     id: 's-sides', title: 'Gallery', intro: 'Some of these pictures are tiles, so you can carry them.', hint: '',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], narrow: true, clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '×', 'triangle:3', 'pentagon:5', 'hexagon:6', 'octagon:8'], chests: [{ id: 'c1', eq: 'heptagon:7 + square:4 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ × _ = 40', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '×', 'triangle:3', 'pentagon:5', 'hexagon:6', 'octagon:8'], chests: [{ id: 'c1', eq: 'heptagon:7 + square:4 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ × _ = 40', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 18' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 18', stays: true }],
   },
   {
     id: 's-area', title: 'Two walls', intro: 'The same pictures don’t have to mean the same thing in every room.', hint: '',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 1], narrow: true, clues: ['tile2x2:4 = 4', 'half2x2:3 = 3'], tiles: ['2', '5', '8', '9', '+', '×'], chests: [{ id: 'c1', eq: 'tile3x2:4 + ell:6 = _ _ _', tiles: ['★'], riddle: true }] },
-      { id: 'b', cell: [1, 1], narrow: true, clues: ['tile2x2:4 = 4', 'tile3x2:6 = 6'], chests: [{ id: 'c2', eq: 'tile3x3:9 + ell:3 + half2x2:2 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 1], clues: ['tile2x2:4 = 4', 'half2x2:3 = 3'], tiles: ['2', '5', '8', '9', '+', '×'], chests: [{ id: 'c1', eq: 'tile3x2:4 + ell:6 = _ _ _', tiles: ['★'], riddle: true }] },
+      { id: 'b', cell: [1, 1], clues: ['tile2x2:4 = 4', 'tile3x2:6 = 6'], chests: [{ id: 'c2', eq: 'tile3x3:9 + ell:3 + half2x2:2 = _ _ _', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
       { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 13', stays: true },
-      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 17' },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 17', stays: true },
     ],
   },
   {
     id: 's-slices', title: 'Slices', intro: 'These pictures are smaller than 1.', hint: '',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], narrow: true, clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['3', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], chests: [{ id: 'c1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['3', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], chests: [{ id: 'c1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9', stays: true }],
   },
 ];
 
@@ -138,6 +138,7 @@ const HUB: LevelPlan = {
   intro: 'Every level gives a star for finishing, and more if you look for them. Stars open the blue chests, for good. There are more than you need.',
   hint: 'There are two pairs of numbers here that make 10. For the gate, think of 64 as 63 + 1.',
   start: 'yard', entrance: 'left',
+  upright: { gate: [0, 0], yard: [0, 1], riddles: [0, 2], loft: [1, 0], study: [1, 1] },
   rooms: [
     { id: 'gate', name: 'Gate', cell: [1, 0], goal: true },
     { id: 'yard', name: 'Yard', cell: [1, 1], tiles: ['4', '+'], portals: ['s-lamp', 's-extra', 's-share'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 2, tiles: ['4'] }, { id: 'k3', stars: 2, tiles: ['÷'] }] },

@@ -124,6 +124,7 @@ const HUB: Level = {
   intro: 'Each archway leads to a level with its own clean set of tiles. Finish one to win a tile you keep here.',
   hint: 'The last door needs almost everything you can win. Its right side is a good clue to which tiles those are.',
   start: 'atrium',
+  upright: { garden: [0, 0], atrium: [0, 1], gallery: [0, 2], tower: [1, 0], rotunda: [1, 1] },
   rooms: [
     { id: 'gallery', name: 'Gallery', x: 0, y: 0, w: 540, h: 200, portals: ['twelve', 'power', 'carry'], glass: true },
     { id: 'atrium', name: 'Atrium', x: 0, y: 304, w: 540, h: 200, tiles: ['3'], portals: ['borrowed', 'behind', 'vault'] },

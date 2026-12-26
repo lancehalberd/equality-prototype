@@ -8,6 +8,7 @@ import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
 import { arrivals, type Source } from '../game/arrivals.ts';
 import { makeFlights, middle, type Flight, type Point } from './fly.ts';
+import { upright } from '../game/layout.ts';
 import { load, store } from './save.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -22,18 +23,24 @@ let closeUp: boolean | null = null, zoomedIn = false;
 
 /* ---------- drawing ---------- */
 
+/** A map that is taller than it is wide gets the layout that is too. */
+const UPRIGHT = matchMedia('(orientation:portrait)');
+const laidOut = (l: Level) => (UPRIGHT.matches ? upright(l) : l);
+UPRIGHT.addEventListener('change', () => { flights.clear(); level = laidOut(levelById(level.id)); draw($('status').textContent ?? ''); fit(); stand(); centre(); });
+
 const PAD = 46, PHONE = matchMedia('(max-width:640px),(max-height:500px)');
 function fit() {
   const porch = porchSpot(level), boxes = porch ? [...level.rooms, porch] : level.rooms;
-  const left = Math.min(...boxes.map(b => b.x)) - (porch ? 16 : PAD), right = Math.max(...boxes.map(b => b.x + b.w)) + PAD;
+  const left = Math.min(...boxes.map(b => b.x)) - (porch ? 16 : PAD), right = Math.max(...boxes.map(b => b.x + b.w)) + (PHONE.matches ? 16 : PAD);
   const w = right - left, h = Math.max(...level.rooms.map(r => r.y + r.h)) + PAD * 2;
   const st = getComputedStyle(view), pad = parseFloat(st.paddingLeft) * 2;
   const whole = Math.min((view.clientWidth - pad) / w, (view.clientHeight - pad) / h, 1.3);
-  // On a phone full size shows less than one room, so close up is halfway there.
-  const small = whole < 0.6 && PHONE.matches, near = closeUp ?? small;
-  const k = !near ? whole : small ? (whole + 1) / 2 : Math.max(1, whole);
+  // On a phone, close up fills the width, so that the map only scrolls up and down. Where that is
+  // still too small to play on, or no closer, it is halfway to full size.
+  const phone = PHONE.matches, across = Math.min(1, (view.clientWidth - pad) / w), near = closeUp ?? (phone && (whole < 0.54 || (whole < 0.6 && across > whole * 1.08)));
+  const k = !near ? whole : !phone ? Math.max(1, whole) : across > 0.54 && across > whole * 1.08 ? across : (whole + 1) / 2;
   $('zoom').hidden = whole >= 0.95;
-  $('zoom').textContent = near ? (small ? 'Map' : 'Whole map') : small ? 'Zoom' : 'Zoom in';
+  $('zoom').textContent = near ? (phone ? 'Map' : 'Whole map') : phone ? 'Zoom' : 'Zoom in';
   zoomedIn = near;
   $('sizer').style.cssText = `width:${w * k}px;height:${h * k}px`;
   board.style.transform = `scale(${k}) translate(${-left}px,${PAD}px)`;
@@ -244,7 +251,7 @@ function saved(l: Level): State | undefined {
 }
 
 function enter(id: string, fresh = false) {
-  level = levelById(id);
+  level = laidOut(levelById(id));
   const old = saved(level);
   state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
   history = []; sel = null; read = false;

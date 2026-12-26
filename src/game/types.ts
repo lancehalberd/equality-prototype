@@ -78,6 +78,11 @@ export interface Level {
   entrance?: 'left' | 'right';
   rooms: Room[];
   doors: Door[];
+  /**
+   * Where rooms go on an upright screen, as [column, row]. Only needed when the rooms can't stand in
+   * one column, which is what happens otherwise: see `upright` in layout.ts.
+   */
+  upright?: Record<string, [column: number, row: number]>;
   /** Tile the player wins for the hub. Levels without one give stars: see stars.ts. */
   reward?: Tile;
   /** Hide the reward until the level is finished. */

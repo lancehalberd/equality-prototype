@@ -9,11 +9,15 @@ Needs Node 22.18 or newer.
     npm run dev      play at http://localhost:5173, rebuilt when you save
     npm run build    type-check and write dist/index.html, one file you can open or host
     npm test         math, rules, and a check that every level can be solved
-    npm run solve    print a shortest solution for every level
+    npm run solve    print a shortest solution for every level (add a world or level id for just that one)
+    npm run find     the puzzle finder: search for good levels from a template
 
 ## Where things are
 
-- `src/game/levels.ts`: all levels and the hub. Start here to make a level.
+- `src/worlds/`: the worlds, each a hub and its levels. Start here to make a level.
+- `src/game/layout.ts`: turns rooms on a grid into sizes and positions.
+- `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
+- `scripts/templates.ts`: outlines the puzzle finder fills in.
 - `src/game/rules.ts`: picking up, placing, taking back, vault locking.
 - `src/game/access.ts`: where the player stands and what they can reach.
 - `src/game/solver.ts`: finds a shortest solution.
@@ -27,6 +31,11 @@ Equations are text, one token per space:
     _ _ 3 = 21                 two blanks, then a carved 3
     [12] = _ + _               a vault that starts out holding a 12
     [π] × 9 = π × _ ^ _        carved and held tiles can be mixed
+
+    3 < _ _ _ < 4              a pinch, for doors and chests
+
+In Primary World, rooms are given as grid cells (`cell: [column, row]`) and `arrange` works
+out the rest. Doors join cells that are next to each other.
 
 A door belongs to rooms `a` and `b`. Its equation is changed from room `a`.
 With `stays: true` it opens for good once solved and returns the tiles. With `twoWay: true`
@@ -46,3 +55,11 @@ set `entrance: 'right'` on the level.
 
 Run `npm run solve` after a change. It lists the shortest route, which is a quick
 way to spot shortcuts you did not intend.
+
+## Finding puzzles
+
+    npm run find -- refill 30 2
+
+fills the `refill` template with random tiles for 30 seconds (seed 2), solves every result, and
+prints the best few: long shortest solution, nothing unused, few spare tiles, one way to finish.
+It finds candidates. Choosing the ones that teach something is still up to you.

@@ -40,7 +40,7 @@ const LEVELS: LevelPlan[] = [
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 0], tiles: ['2', '3', '5', '+', '×'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 17', tiles: ['4'] }, { id: 'c2', eq: '_ _ _ _ _ = 11', tiles: ['+'] }] },
-      { id: 'x', cell: [0, 1], goal: true },
+      { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 25' }],
   },
@@ -51,7 +51,7 @@ const LEVELS: LevelPlan[] = [
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 0], tiles: ['7', '2', '4', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 15', tiles: ['6'] }, { id: 'c2', eq: '_ _ _ _ _ _ _ = 36', tiles: ['3'] }] },
-      { id: 'x', cell: [0, 1], goal: true },
+      { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 60' }],
   },
@@ -73,7 +73,7 @@ const LEVELS: LevelPlan[] = [
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 0], tiles: ['2', '4', '7', '÷'], chests: [{ id: 'c1', eq: '3 < _ _ _ < 4', tiles: ['−'] }, { id: 'c2', eq: '1 < _ _ _ < 2', tiles: ['9'] }] },
-      { id: 'x', cell: [0, 1], goal: true },
+      { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '5 < _ _ _ _ _ < 6' }],
   },

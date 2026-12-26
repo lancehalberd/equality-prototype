@@ -86,7 +86,7 @@ export interface Door {
 export interface Level {
   id: string;
   title: string;
-  /** One or two sentences shown above the map. */
+  /** One or two sentences shown above the map. May be empty. */
   intro: string;
   hint: string;
   start: string;

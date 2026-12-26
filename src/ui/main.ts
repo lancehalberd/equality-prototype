@@ -553,7 +553,7 @@ $('zoom').onclick = () => {
 };
 $('help').onclick = () => show(RULES);
 /** On phones, the buttons that don't fit in the header. */
-$('menu').onclick = () => show(`<h2>${$('title').textContent}</h2><p>${level.intro}</p><div class="menu">${
+$('menu').onclick = () => show(`<h2>${$('title').textContent}</h2>${level.intro && `<p>${level.intro}</p>`}<div class="menu">${
   ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
 }</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
 $('levels').onclick = () => {

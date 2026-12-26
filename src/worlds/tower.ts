@@ -91,7 +91,7 @@ const SECOND: LevelPlan[] = [
     hint: 'The chest doesn’t need the brackets. The door does, and the lamp wants the bigger product.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['4', '6', '6', '3', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ _ _ = 22', tiles: ['4', '×'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 24' }] },
+      { id: 'a', cell: [0, 0], tiles: ['4', '6', '6', '3', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 22', tiles: ['4', '×'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 24' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 36' }],
@@ -123,7 +123,7 @@ const SECOND: LevelPlan[] = [
 
 const SECOND_HUB: LevelPlan = {
   id: 't2-hub', title: 'Floor 2',
-  intro: 'New tiles and new stars: nothing carries over from the floor below. You don’t need every level to reach the stairs.',
+  intro: '',
   hint: 'The kiln door doesn’t have to be held open by the same tiles all the time. For the stairs, think of 46 as 48 − 2.',
   start: 'court',
   rooms: [

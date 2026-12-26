@@ -22,7 +22,7 @@ nav button:hover{background:var(--btn2)}nav button[aria-pressed=true]{background
 #floors{display:flex;gap:4px;margin-right:auto}#floors:empty{display:none}
 #floors button{min-height:40px;padding:0 13px;border-radius:8px;background:var(--wall);font-weight:600;display:flex;align-items:center;gap:.3em;white-space:nowrap}
 #floors button:hover{background:var(--btn2)}#floors button[aria-current]{background:var(--glaze);color:var(--ink);cursor:default}#floors button:disabled{opacity:.6;background:none;cursor:default}#floors svg{width:12px;height:15px}
-#intro{margin:6px 0 0;max-width:76ch;color:#dfe4ff}
+#intro:empty{display:none}#intro{margin:6px 0 0;max-width:76ch;color:#dfe4ff}
 main{flex:1;overflow:auto;display:flex;padding:14px;outline:0}
 #sizer{margin:auto;flex:none;position:relative}
 #board{position:absolute;left:0;top:0;transform-origin:0 0}

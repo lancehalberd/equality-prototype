@@ -2,7 +2,7 @@
 import type { State } from '../game/rules.ts';
 
 /** `shapes` records what each level looked like when it was saved, so a redesigned level starts fresh. */
-export interface Save { shapes?: Record<string, string>; decimals?: boolean; /** Where the player was in each world. */ last?: Record<string, string>; where: string; done: string[]; /** The most stars taken out of each level at once. */ stars?: Record<string, number>; states: Record<string, State> }
+export interface Save { shapes?: Record<string, string>; decimals?: boolean; /** Where the player was in each world. */ last?: Record<string, string>; /** Levels and hubs whose introduction the player has put away. */ read?: string[]; where: string; done: string[]; /** The most stars taken out of each level at once. */ stars?: Record<string, number>; states: Record<string, State> }
 const KEY = 'both-sides.v1';
 
 export function load(): Save {

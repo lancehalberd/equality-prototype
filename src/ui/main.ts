@@ -101,7 +101,7 @@ function draw(note = '', tell = false) {
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
   telling = tell && !!note;
-  $('tip').textContent = telling ? note : history.length || read ? '' : level.intro;
+  $('tip').textContent = telling ? note : history.length || read || introduced() ? '' : level.intro;
   if ($('tip').textContent) $('tip').insertAdjacentHTML('beforeend', CLOSE);
   $('tip').classList.toggle('answer', telling);
   preview();
@@ -149,7 +149,12 @@ function glide(pts: { x: number; y: number }[]) {
 
 /** Whether the player has put away the introduction that floats over the map on phones. */
 let read = false;
-$('tip').onclick = () => { read = true; telling = false; $('tip').textContent = ''; };
+/** An introduction stays away once it has been put away. A hub's also goes once a level there is finished: the player knows how it works by then. */
+const introduced = () => !!save.read?.includes(level.id) || (isHub(level) && floorOf(level.id).levels.some(l => save.done.includes(l.id)));
+$('tip').onclick = () => {
+  if (!telling && !introduced()) { (save.read ??= []).push(level.id); store(save); }
+  read = true; telling = false; $('tip').textContent = '';
+};
 
 /* ---------- moves ---------- */
 
@@ -572,6 +577,7 @@ function resetWorld(id: string) {
   const w = WORLDS.find(x => x.id === id)!, ids = idsIn(w);
   save.done = save.done.filter(x => !ids.includes(x));
   for (const x of ids) { delete save.states[x]; delete save.stars?.[x]; }
+  save.read = save.read?.filter(x => !ids.includes(x));
   if (prize && ids.includes(prize.id)) prize = null;
   delete save.last?.[id];
   if (worldOf(level.id) === w) enter(w.floors[0]!.hub.id, true); else store(save);

@@ -18,6 +18,11 @@ export const say = (t: Tile) => NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(
 export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
   `<button type="button" class="tile ${tileKind(t)} ${cls}" ${data} data-tile="${t}" aria-label="${label}">${face(t)}${extra}</button>`;
 
+const SWAP = '<svg class="swap" viewBox="0 0 20 20"><path d="M4 7h11l-3-3M16 13H5l3 3" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/** A see-through copy of a held tile, shown in the space that a click would put it in. */
+export const previewHtml = (t: Tile, swap: boolean) =>
+  `<span class="tile ${tileKind(t)} preview" aria-hidden="true">${face(t)}</span>${swap ? SWAP : ''}`;
+
 const PADLOCK = '<svg class="pad" viewBox="0 0 20 24" aria-hidden="true"><path d="M5 11V7a5 5 0 0 1 10 0v4" fill="none" stroke="#fff" stroke-width="3"/><rect x="1" y="10" width="18" height="13" rx="3" fill="#ffc933"/><path d="M10 14v5" stroke="#1a2a78" stroke-width="3" stroke-linecap="round"/></svg>';
 const STAIRS = '<svg viewBox="0 0 64 62" aria-hidden="true"><path d="M4 60V32a28 28 0 0 1 56 0v28z" fill="#fffdf6"/><path d="M11 60V33a21 21 0 0 1 42 0v27z" fill="#7fd0ea"/><circle cx="38" cy="28" r="9" fill="#ffc933"/><path d="M11 47q12-11 23-3t19-3v19H11z" fill="#0b6b56"/><path d="M26 60q3-10 9-14l4 1q-4 6-1 13z" fill="#ffe9b8"/></svg>';
 export const PLAYER = '<svg viewBox="0 0 46 62" aria-hidden="true"><ellipse cx="23" cy="56" rx="17" ry="5" fill="#0b154866"/><path d="M8 54q0-26 15-26t15 26q-15 5-30 0z" fill="#0b6b56"/><path d="M23 28q15 0 15 26-6 2-11 2.400 4-16-4-28.400z" fill="#084f40"/><path d="M16 41h14M16 47h14" stroke="#ffc933" stroke-width="3.500" stroke-linecap="round"/><circle cx="23" cy="20" r="12" fill="#ffd9b8"/><path d="M10 19Q9 5 23 5t13 14q-6-6-13-5.500T10 19z" fill="#43163f"/><circle cx="19" cy="21" r="1.800" fill="#1a2a78"/><circle cx="28" cy="21" r="1.800" fill="#1a2a78"/><path d="M20 26q3.500 2.500 7 0" fill="none" stroke="#1a2a78" stroke-width="1.600" stroke-linecap="round"/></svg>';

@@ -4,7 +4,7 @@ import type { Level, World } from '../game/types.ts';
 import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
 import { isDone, lockedReason, isOpen, newState, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
-import { doorSpot, mapHtml, PLAYER, porchSpot, say, tileHtml, trayHtml, type Selection } from './view.ts';
+import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, tileHtml, trayHtml, type Selection } from './view.ts';
 import { load, store } from './save.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -48,6 +48,7 @@ function draw(note = '') {
   document.body.dataset.world = worldOf(level.id).id;
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
+  preview();
 }
 
 const spot = (id: string) => { const r = level.rooms.find(x => x.id === id)!; return { x: r.x + 31, y: r.y + r.h - 18 }; };
@@ -231,6 +232,25 @@ const RULES = `<h2>Rules</h2><ul>
 
 /* ---------- input ---------- */
 
+/** Holding a tile, a click on a placed one swaps them, unless the tile was just taken from that same equation. */
+const wouldPut = (eq: string, slot: number): Tile | null =>
+  sel && 'tile' in sel && (!state.slots[eq]![slot] || sel.from !== eq) ? sel.tile : null;
+
+/** Where the mouse is. Null for touch, which has no hovering. */
+let mouse: { x: number; y: number } | null = null;
+/** Shows the held tile, see-through, in the space under the mouse if a click there would place it. */
+function preview() {
+  const at = mouse && !drag?.ghost ? document.elementFromPoint(mouse.x, mouse.y)?.closest<HTMLElement>('#map [data-eq]') : null;
+  const old = map.querySelector<HTMLElement>('.previewing');
+  if (old && old === at) return;
+  if (old) { old.classList.remove('previewing'); old.querySelectorAll('.preview,.swap').forEach(x => x.remove()); }
+  if (!at) return;
+  const eq = at.dataset.eq!, slot = Number(at.dataset.slot), tile = wouldPut(eq, slot);
+  if (!tile || !deliver(tile, eq, slot)(state).ok) return;
+  at.classList.add('previewing');
+  at.insertAdjacentHTML('beforeend', previewHtml(tile, !!at.dataset.tile));
+}
+
 function press(el: Element | null) {
   const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-portal],[data-leave],[data-room],[data-id]');
   if (!t) return;
@@ -251,11 +271,10 @@ function press(el: Element | null) {
   }
   else if (d.eq) {
     const slot = Number(d.slot);
-    // Holding a tile, a click on a placed one swaps them. The exception is a tile just taken from this
-    // same equation: the next click there takes another, so a row can be emptied click by click.
-    if (state.slots[d.eq]![slot]) {
-      if (sel && 'tile' in sel && sel.from !== d.eq) put(sel.tile, d.eq, slot); else lift(d.eq, slot, true);
-    } else if (sel && 'tile' in sel) put(sel.tile, d.eq, slot);
+    const tile = wouldPut(d.eq, slot);
+    if (tile) put(tile, d.eq, slot);
+    // Clicking on along an equation takes one tile after another, so a row can be emptied click by click.
+    else if (state.slots[d.eq]![slot]) lift(d.eq, slot, true);
     else { sel = { eq: d.eq, slot }; draw(state.inventory.length ? 'Now click a tile to put there.' : 'You have no tiles to put there yet.'); }
   } else if (d.portal) {
     const id = d.portal, home = level.rooms.find(r => r.portals?.includes(id))!.id;
@@ -293,13 +312,15 @@ function dropTarget(e: PointerEvent): HTMLElement | null {
   return best;
 }
 document.addEventListener('pointermove', e => {
-  if (!drag) return;
+  mouse = e.pointerType === 'touch' ? null : { x: e.clientX, y: e.clientY };
+  if (!drag) return preview();
   if (!drag.ghost) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
     drag.ghost = drag.from.cloneNode(true) as HTMLElement;
     drag.ghost.classList.add('ghost');
     drag.ghost.querySelector('.count')?.remove();
     document.body.append(drag.ghost);
+    preview();
   }
   drag.ghost.style.left = `${e.clientX}px`; drag.ghost.style.top = `${e.clientY}px`;
   const over = dropTarget(e);
@@ -320,6 +341,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
   } else if (!to) lift(eq, Number(slot), false);
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
 }
+document.documentElement.addEventListener('pointerleave', () => { mouse = null; preview(); });
 document.addEventListener('pointerup', e => drop(e, false));
 document.addEventListener('pointercancel', e => drop(e, true));
 for (const box of [map, tray]) box.addEventListener('click', e => { if (skipClick) { skipClick = false; return; } press(e.target as Element); });

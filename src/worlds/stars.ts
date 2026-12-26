@@ -131,6 +131,39 @@ const LEVELS: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'pie1of4:1/4 + pie1of4:1/4 + pie1of4:1/4 = _ ÷ _', stays: true }],
   },
+  {
+    id: 's-forge', title: 'Hot metal',
+    intro: 'A forge turns what’s on its left into a single tile. Take the tile, and what you used stays locked in until you bring one back.',
+    hint: 'For 32, forge the part that would need brackets.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '4', '6', '+', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], chests: [{ id: 'c1', eq: '_ _ _ = 26', tiles: ['★'] }, { id: 'c2', eq: '_ _ _ = 32', tiles: ['★'] }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ = 24', stays: true }],
+  },
+  {
+    id: 's-spend', title: 'What it costs',
+    intro: 'There are many ways to open this door. What you leave in the forge decides what’s left for the lamp.',
+    hint: 'The lamp needs two numbers next to each other. Which pair can the door do without?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '7', '8', '+', '−', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 1' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 20' }],
+  },
+  {
+    id: 's-chain', title: 'Two fires',
+    intro: 'What one forge makes, the other can use.',
+    hint: '77 is 7 × 11, and 54 is 6 × 9.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['3', '4', '5', '6', '+', '+', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }, { id: 'f2', eq: '_ _ _ = _' }], chests: [{ id: 'c1', eq: '_ _ _ = 77', tiles: ['★'] }, { id: 'c2', eq: '_ = 54', tiles: ['★'] }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ = 30', stays: true }],
+  },
 ];
 
 const HUB: LevelPlan = {
@@ -138,16 +171,18 @@ const HUB: LevelPlan = {
   intro: 'Every level gives a star for finishing, and more if you look for them. Stars open the blue chests, for good. There are more than you need.',
   hint: 'There are two pairs of numbers here that make 10. For the gate, think of 64 as 63 + 1.',
   start: 'yard', entrance: 'left',
-  upright: { gate: [0, 0], yard: [0, 1], riddles: [0, 2], loft: [1, 0], study: [1, 1] },
+  upright: { gate: [0, 0], yard: [0, 1], riddles: [0, 2], loft: [1, 0], study: [1, 1], smithy: [1, 2] },
   rooms: [
     { id: 'gate', name: 'Gate', cell: [1, 0], goal: true },
     { id: 'yard', name: 'Yard', cell: [1, 1], tiles: ['4', '+'], portals: ['s-lamp', 's-extra', 's-share'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 2, tiles: ['4'] }, { id: 'k3', stars: 2, tiles: ['÷'] }] },
     { id: 'study', name: 'Study', cell: [2, 1], portals: ['s-between', 's-borrow'], vaults: [{ id: 'v1', eq: '[4] [×] [1] = _ _ _' }], starChests: [{ id: 'k4', stars: 2, tiles: ['9'] }, { id: 'k5', stars: 2, tiles: ['×'] }] },
     { id: 'riddles', name: 'Riddle room', cell: [0, 1], narrow: 340, portals: ['s-legs', 's-sides', 's-area', 's-slices'], glass: true },
+    { id: 'smithy', name: 'Smithy', cell: [0, 0], portals: ['s-forge', 's-spend', 's-chain'], glass: true },
     { id: 'loft', name: 'Loft', cell: [2, 0], portals: ['s-shut', 's-full'], starChests: [{ id: 'k6', stars: 3, tiles: ['7'] }, { id: 'k7', stars: 3, tiles: ['9'] }] },
   ],
   doors: [
     { id: 'h0', a: 'yard', b: 'riddles', eq: '_ = 4', stays: true },
+    { id: 'h4', a: 'riddles', b: 'smithy', eq: '_ = 4', stays: true },
     { id: 'h1', a: 'yard', b: 'study', eq: '_ _ _ = 10' },
     { id: 'h2', a: 'study', b: 'loft', eq: '_ _ _ = 24', stays: true },
     { id: 'h3', a: 'yard', b: 'gate', eq: '_ _ _ _ _ = 64' },
@@ -156,6 +191,6 @@ const HUB: LevelPlan = {
 
 export const STARS: World = {
   id: 'stars', name: 'Star World',
-  about: 'An experiment. Seven levels with extra stars to go after, four with picture riddles, and a hub that doesn’t need them all.',
+  about: 'An experiment. Seven levels with extra stars to go after, four with picture riddles, three with a tile forge, and a hub that doesn’t need them all.',
   hub: arrange(HUB), levels: LEVELS.map(arrange),
 };

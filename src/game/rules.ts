@@ -5,7 +5,8 @@
  * add tiles and ways to go, so a level can never become unwinnable. The exception is a star
  * chest, which uses up its stars: hubs need spare stars at every point, and a test checks that.
  */
-import { STAR, type Tile } from '../math/expr.ts';
+import { STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
+import { equal, format, type Value } from '../math/value.ts';
 import type { Level } from './types.ts';
 import { parseEquation, check, type Equation, type Result, type Side } from './equation.ts';
 import { reachableRooms, route, standingRooms } from './access.ts';
@@ -14,7 +15,7 @@ export interface State {
   /** The room the player is standing in. */
   at: string;
   inventory: Tile[];
-  /** Loose tiles already picked up, as "room:index". */
+  /** Loose tiles already collected, as "room:index". */
   picked: string[];
   /** Contents of the spaces of each equation. */
   slots: Record<string, (Tile | null)[]>;
@@ -32,18 +33,19 @@ const no = (why: string): Outcome => ({ ok: false, why });
 export const vaultsOf = (level: Level) => level.rooms.flatMap(r => r.vaults ?? []);
 export const chestsOf = (level: Level) => level.rooms.flatMap(r => r.chests ?? []);
 export const lampsOf = (level: Level) => level.rooms.flatMap(r => r.lamps ?? []);
+export const forgesOf = (level: Level) => level.rooms.flatMap(r => r.forges ?? []);
 export const starChestsOf = (level: Level) => level.rooms.flatMap(r => r.starChests ?? []);
-export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level)].map(e => e.id);
-export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean } {
-  const v = vaultsOf(level).find(x => x.id === id);
-  const e = v ?? [...level.doors, ...chestsOf(level), ...lampsOf(level)].find(x => x.id === id);
+export const equationIds = (level: Level) => [...level.doors, ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)].map(e => e.id);
+export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean; forge: boolean } {
+  const v = vaultsOf(level).find(x => x.id === id), f = forgesOf(level).find(x => x.id === id);
+  const e = v ?? f ?? [...level.doors, ...chestsOf(level), ...lampsOf(level)].find(x => x.id === id);
   if (!e) throw new Error(`No equation "${id}" in ${level.id}`);
-  return { eq: parseEquation(e.eq), vault: !!v };
+  return { eq: parseEquation(e.eq), vault: !!v, forge: !!f };
 }
 
 export function newState(level: Level, extra: Tile[] = []): State {
   const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: {}, seen: [] };
-  for (const d of [...level.doors, ...chestsOf(level), ...lampsOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
+  for (const d of [...level.doors, ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
     s.slots[v.id] = [...eq.initial];
@@ -57,7 +59,7 @@ export function newState(level: Level, extra: Tile[] = []): State {
 export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!);
 export const isOpen = (level: Level, s: State, doorId: string) => doorId in s.opened || result(level, s, doorId).solved;
 
-/** Brings the lasting effects up to date after a change: things opened for good, and rooms seen. */
+/** Brings the lasting effects up to date after a change: things opened for good, rooms seen, and their loose tiles collected. */
 export function settle(level: Level, s: State): State {
   for (const e of [...level.doors.filter(d => d.stays), ...chestsOf(level)]) {
     if (e.id in s.opened || !result(level, s, e.id).solved) continue;
@@ -69,9 +71,27 @@ export function settle(level: Level, s: State): State {
       opened: { ...s.opened, [e.id]: used },
     };
   }
-  const seen = new Set([...s.seen, ...reachableRooms(level, s)]);
-  return seen.size === s.seen.length ? s : { ...s, seen: [...seen] };
+  const near = reachableRooms(level, s), seen = new Set([...s.seen, ...near]);
+  if (seen.size !== s.seen.length) s = { ...s, seen: [...seen] };
+  // Holding a tile never hurts, so there is nothing for the player to decide.
+  const found = level.rooms.filter(r => near.has(r.id)).flatMap(r => (r.tiles ?? []).map((tile, i) => ({ tile, key: `${r.id}:${i}` }))).filter(f => !s.picked.includes(f.key));
+  return found.length ? { ...s, picked: [...s.picked, ...found.map(f => f.key)], inventory: [...s.inventory, ...found.map(f => f.tile)] } : s;
 }
+
+/** What a forge makes from the tiles on its left. A number alone makes nothing: there has to be something to work out. */
+export function made(eq: Equation, row: readonly (Tile | null)[]): Value | null {
+  const works = row.some((t, i) => t && eq.slotSides[i] === 'L' && tileKind(t) === 'operator' && t !== '(' && t !== ')');
+  return (works && check(eq, row).of.L?.value) || null;
+}
+/** The value a forge is waiting to get back before it lets go of its tiles, or null if it isn't. */
+export function owed(level: Level, s: State, id: string): Value | null {
+  const { eq, forge } = equationOf(level, id), row = s.slots[id]!;
+  return forge && !row[row.length - 1] ? made(eq, row) : null;
+}
+/** Whether a space is the one where a forge puts what it makes. */
+export const isOutput = (level: Level, id: string, slot: number) => { const { eq, forge } = equationOf(level, id); return forge && eq.slotSides[slot] === 'R'; };
+/** A tile that would settle what a forge is owed. */
+export const settles = (t: Tile, due: Value) => t !== STAR && !['operator', 'picture'].includes(tileKind(t)) && equal(tileValue(t), due);
 
 export const isDone = (level: Level, s: State) => !!level.rooms.find(r => r.id === s.at)?.goal;
 
@@ -79,18 +99,16 @@ export function walk(level: Level, s: State, to: string): Outcome {
   return route(level, s, to) ? { ok: true, state: { ...s, at: to } } : no('No open door leads there');
 }
 
-export function pickUp(level: Level, s: State, roomId: string, index: number): Outcome {
-  const key = `${roomId}:${index}`, tile = level.rooms.find(r => r.id === roomId)?.tiles?.[index];
-  if (!tile || s.picked.includes(key)) return no('Nothing there');
-  if (s.at !== roomId) return no('You are not in that room');
-  return { ok: true, state: { ...s, picked: [...s.picked, key], inventory: [...s.inventory, tile] } };
-}
-
 /** Why a space cannot be changed right now, or null when it can. */
 export function lockedReason(level: Level, s: State, id: string, slot: number): string | null {
   if (!standingRooms(level, id).includes(s.at)) return 'You can’t reach that from this side';
   if (id in s.opened) return 'That is already open for good';
-  const { eq, vault } = equationOf(level, id);
+  const { eq, vault, forge } = equationOf(level, id);
+  if (forge) {
+    const due = owed(level, s, id), out = eq.slotSides[slot] === 'R';
+    if (due && !out) return `Bring back ${format(due)} to free these tiles`;
+    if (out && !due && !s.slots[id]![slot]) return 'The forge fills that space itself';
+  }
   const free = s.freeSide[id];
   if (vault && free && free !== eq.slotSides[slot]) return 'That side is locked until both sides are equal';
   return null;
@@ -98,7 +116,8 @@ export function lockedReason(level: Level, s: State, id: string, slot: number): 
 
 /** Writes new contents for an equation. `slot` is any space that changed, to know which side of a vault is in use. */
 function withRow(level: Level, s: State, id: string, row: (Tile | null)[], slot: number, inventory: Tile[]): State {
-  const { eq, vault } = equationOf(level, id);
+  const { eq, vault, forge } = equationOf(level, id);
+  if (forge && eq.slotSides[slot] === 'L') { const v = made(eq, row); row = row.with(-1, v && tileFor(v)); }
   const next: State = { ...s, inventory, slots: { ...s.slots, [id]: row } };
   if (vault) next.freeSide = { ...s.freeSide, [id]: check(eq, row).solved ? null : eq.slotSides[slot]! };
   return settle(level, next);
@@ -108,6 +127,12 @@ export function place(level: Level, s: State, tile: Tile, id: string, slot: numb
   if (tile === STAR) return no('Stars don’t go in equations');
   const why = lockedReason(level, s, id, slot);
   if (why) return no(why);
+  if (equationOf(level, id).forge) {
+    if (tileKind(tile) === 'picture') return no('Pictures don’t go in a forge');
+    const due = owed(level, s, id);
+    if (isOutput(level, id, slot) && !due) return no('The forge fills that space itself');
+    if (due && !settles(tile, due)) return no(`The forge needs ${format(due)} back`);
+  }
   const at = s.inventory.lastIndexOf(tile);
   if (at < 0) return no('You don’t have that tile');
   const inv = s.inventory.toSpliced(at, 1), old = s.slots[id]![slot];
@@ -128,10 +153,11 @@ export function take(level: Level, s: State, id: string, slot: number): Outcome 
  * Done in one go, so the half-finished row in between never counts as an answer.
  */
 export function shift(level: Level, s: State, id: string, from: number, to: number): Outcome {
-  const row = s.slots[id]!, tile = row[from], { eq, vault } = equationOf(level, id);
+  const row = s.slots[id]!, tile = row[from], { eq, vault, forge } = equationOf(level, id);
   if (!tile) return no('That space is empty');
   const why = lockedReason(level, s, id, from) ?? lockedReason(level, s, id, to);
   if (why) return no(why);
+  if (forge && eq.slotSides[from] !== eq.slotSides[to]) return no('A forge can’t use what it makes');
   if (vault && eq.slotSides[from] !== eq.slotSides[to]) return no('Only one side can be changed at a time');
   return { ok: true, state: withRow(level, s, id, row.with(from, row[to]!).with(to, tile), to, s.inventory) };
 }

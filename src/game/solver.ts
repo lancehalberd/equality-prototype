@@ -3,12 +3,13 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import { STAR, tileKind, type Tile } from '../math/expr.ts';
+import { STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
+import { asRational } from '../math/value.ts';
 import type { Level } from './types.ts';
 import { check, type Equation, type Side } from './equation.ts';
 import { starsNow } from './stars.ts';
 import { reachableRooms, standingRooms } from './access.ts';
-import { equationOf, equationIds, newState, pickUp, settle, type State } from './rules.ts';
+import { equationOf, equationIds, made, newState, owed, settle, settles, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[]; /** Different final positions that take the fewest steps. */ ends: number }
 
@@ -19,7 +20,10 @@ const bag = (inv: Tile[]) => [...inv].sort().join(' ');
  * tiles once: how they are arranged makes no difference to what the player can do next.
  * Walks the row left to right and drops anything that stops reading as maths.
  */
-export function answers(eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity): (Tile | null)[][] {
+export const answers = (eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity) =>
+  fillings(eq, row, open, inv, most, r => (check(eq, r).solved ? '' : null));
+/** Every way to fill some spaces that reads as maths. `sort` turns a row down with null, or says what sets it apart. */
+function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most: number, sort: (row: (Tile | null)[]) => string | null): (Tile | null)[][] {
   const out: (Tile | null)[][] = [], known = new Set<string>(), cur = [...row], left = new Map<Tile, number>();
   for (const t of inv) left.set(t, (left.get(t) ?? 0) + 1);
   const cells = eq.cells, free = new Set(open);
@@ -31,7 +35,8 @@ export function answers(eq: Equation, row: readonly (Tile | null)[], open: reado
       if (n === cells.length) {
         if (!open.some(i => cur[i])) return;
         const bags = eq.sides.map(w => open.flatMap(i => (eq.slotSides[i] === w ? cur[i] ?? [] : [])).sort().join(' ')).join('|');
-        if (!known.has(bags) && check(eq, cur).solved) { known.add(bags); out.push([...cur]); }
+        const kind = sort(cur);
+        if (kind !== null && !known.has(`${bags}|${kind}`)) { known.add(`${bags}|${kind}`); out.push([...cur]); }
         return;
       }
       wantsNumber = starts = true;
@@ -56,26 +61,26 @@ export function answers(eq: Equation, row: readonly (Tile | null)[], open: reado
   return out;
 }
 
-/** With `stars`, the level only counts as finished when leaving with at least that many. */
-export function solve(level: Level, limit = 200_000, stars = 0): Solution {
+/**
+ * With `stars`, the level only counts as finished when leaving with at least that many.
+ * With `plain`, forges make nothing but whole numbers from 0 up.
+ */
+export function solve(level: Level, limit = 200_000, stars = 0, plain = false): Solution {
   const ids = equationIds(level), eqs = new Map(ids.map(id => [id, equationOf(level, id)]));
   const once = new Set([...level.doors.filter(d => d.stays).map(d => d.id), ...level.rooms.flatMap(x => x.chests ?? []).map(c => c.id)]);
+  const forges = ids.filter(id => eqs.get(id)!.forge);
   const keyOf = (s: State) => {
     let k = `${s.at}|${bag(s.inventory)}|${s.picked.length}|${Object.keys(s.opened).sort()}`;
     for (const [id, { eq }] of eqs) for (const w of eq.sides) k += '|' + bag(s.slots[id]!.filter((t, i): t is Tile => !!t && eq.slotSides[i] === w));
+    for (const id of forges) { const due = owed(level, s, id); k += `|${due ? tileFor(due) : ''}`; }
     return `${k}|${Object.values(s.freeSide).join()}`;
   };
   const finishes = new Set<string>(), ends = new Set<string>();
   const fills = new Map<string, (Tile | null)[][]>();
 
-  // Tiles never hurt to hold, so always pick everything up.
   function gather(s: State): State {
     s = settle(level, s);
-    const near = [...reachableRooms(level, s)];
-    for (const r of level.rooms) if (near.includes(r.id)) {
-      r.tiles?.forEach((_, i) => { const o = pickUp(level, { ...s, at: r.id }, r.id, i); if (o.ok) s = o.state; });
-    }
-    return { ...s, at: near[0]! };
+    return { ...s, at: [...reachableRooms(level, s)][0]! };
   }
   function ways(id: string, row: (Tile | null)[], open: number[], inv: Tile[]): (Tile | null)[][] {
     const k = `${id}|${row.join(',')}|${open}|${bag(inv)}`;
@@ -86,10 +91,32 @@ export function solve(level: Level, limit = 200_000, stars = 0): Solution {
     fills.set(k, out);
     return out;
   }
+  /** Forging counts as one step: fill the left and take what it makes. So does giving it back and emptying the left. */
+  function forging(id: string, s: State, at: string): [string, State][] {
+    const { eq } = eqs.get(id)!, row = s.slots[id]!, due = owed(level, s, id);
+    if (due) {
+      const i = s.inventory.findIndex(t => settles(t, due));
+      if (i < 0) return [];
+      return [[`return ${s.inventory[i]} to ${id}`, { ...s, at, inventory: [...s.inventory.toSpliced(i, 1), ...row.filter(t => t !== null)], slots: { ...s.slots, [id]: row.map(() => null) } }]];
+    }
+    const inv = s.inventory.filter(t => t !== STAR && tileKind(t) !== 'picture'), k = `${id}|${bag(inv)}`;
+    const left = { ...eq, cells: eq.cells.filter(c => c.side === 'L'), sides: ['L' as Side] };
+    let rows = fills.get(k);
+    if (!rows) fills.set(k, rows = fillings(left, row, row.flatMap((_, i) => (eq.slotSides[i] === 'L' ? [i] : [])), inv, Infinity, r => {
+      const v = made(eq, r), f = v && asRational(v);
+      return !v || (plain && !(f && f.d === 1n && f.n >= 0n)) ? null : tileFor(v);
+    }));
+    return rows.map(full => {
+      const tile = tileFor(made(eq, full)!), rest = [...s.inventory];
+      for (const t of full) if (t) rest.splice(rest.indexOf(t), 1);
+      return [`forge ${id}: ${full.filter(Boolean).join(' ')} = ${tile}`, { ...s, at, inventory: [...rest, tile], slots: { ...s.slots, [id]: full } }];
+    });
+  }
   function next(s: State): [string, State][] {
     const out: [string, State][] = [];
     const near = reachableRooms(level, s);
-    for (const id of ids) if (!(id in s.opened)) for (const at of standingRooms(level, id)) {
+    for (const id of forges) for (const at of standingRooms(level, id)) if (near.has(at)) out.push(...forging(id, s, at));
+    for (const id of ids) if (!(id in s.opened) && !forges.includes(id)) for (const at of standingRooms(level, id)) {
       if (!near.has(at)) continue;
       const { eq, vault } = eqs.get(id)!, row = s.slots[id]!;
       const balanced = check(eq, row).solved;

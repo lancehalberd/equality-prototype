@@ -1,9 +1,12 @@
 /** Reads a row of tiles as one side of an equation and works out its value. */
-import { type Value, MathError, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant } from './value.ts';
+import { type Value, MathError, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant, rational, asRational, encode, decode, equal } from './value.ts';
+import { frac } from './frac.ts';
 
 /**
  * Tiles are plain strings: whole numbers ("18"), constants ("π", "e"), finished
  * radicals ("√2"), operators (+ − × ÷ ^ !) and the radical operator on its own ("√").
+ * A forge can also make negative numbers and fractions ("−2", "5/3"), and anything else as "#" and
+ * its exact value, such as "#2*3^1/2" for 2√3. Each is one tile: "−2" squared is 4.
  * A picture is "name:value", such as "dog:4" or "pie3of8:3/8". The player never sees the value.
  */
 export type Tile = string;
@@ -14,16 +17,28 @@ export const STAR = '★';
 const OPERATORS = ['+', '−', '×', '÷', '^', '√', '!', '(', ')'];
 
 export function tileKind(t: Tile): TileKind {
-  return t === STAR ? 'star' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^\d+$/.test(t) ? 'number' : 'constant';
+  return t === STAR ? 'star' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
 }
 
 export function tileValue(t: Tile): Value {
   if (t === 'π' || t === 'e') return constant(t);
   if (/^\d+$/.test(t)) return integer(BigInt(t));
+  if (t[0] === '#') return decode(t.slice(1));
+  const [, minus, over, under] = /^(−?)(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
+  if (over) return rational(frac(BigInt(over) * (minus ? -1n : 1n), BigInt(under ?? 1)));
   if (/^√\d+$/.test(t)) return sqrt(integer(BigInt(t.slice(1))));
   const [, top, bottom] = /:(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
   if (top) return bottom ? div(integer(BigInt(top)), integer(BigInt(bottom))) : integer(BigInt(top));
   throw new MathError(`Unknown tile ${t}`);
+}
+
+/** The tile for a value, written the usual way where there is one so that it matches tiles found elsewhere. */
+export function tileFor(v: Value): Tile {
+  const r = asRational(v);
+  if (r) return `${r.n < 0n ? `−${-r.n}` : r.n}${r.d === 1n ? '' : `/${r.d}`}`;
+  for (const t of ['π', 'e']) if (equal(v, tileValue(t))) return t;
+  const square = v.num < 1e6 ? Math.round(v.num * v.num) : 0;
+  return v.terms && v.num > 0 && equal(v, sqrt(integer(square))) ? `√${square}` : `#${encode(v)}`;
 }
 
 /**

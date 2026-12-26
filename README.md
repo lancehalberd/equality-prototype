@@ -36,7 +36,7 @@ Equations are text, one token per space:
 
     3 < _ _ _ < 4              a pinch, for doors and chests
 
-In Primary World, rooms are given as grid cells (`cell: [column, row]`) and `arrange` works
+Rooms are given as grid cells (`cell: [column, row]`) and `arrange` works
 out the rest. Doors join cells that are next to each other.
 
 A door belongs to rooms `a` and `b`. Its equation is changed from room `a`.
@@ -55,6 +55,15 @@ finishing, plus these. In a hub, `starChests: [{ id, stars, tiles }]` sell tiles
 for good, so a test checks that the levels in reach always have a quarter more stars than the
 chests in reach cost. `npm run solve` shows the fewest steps for each number of stars.
 
+A forge (`forges: [{ id, eq: '_ _ _ = _' }]` in a room) turns what's on its left into one tile on
+the right. While the player has that tile, the ones that made it are locked in, until a tile of
+the same value comes back. It makes any value exactly, including negative numbers, fractions and
+roots, so design puzzles that never need an odd one: a test compares the shortest solutions with
+and without them. It needs at least one operator and doesn't take pictures. The solver counts
+forging a tile, or giving it back, as one step.
+
+A room's loose tiles go to the player as soon as it opens.
+
 A picture is written `name:value`, such as `spider:8` or `pie3of8:3/8`. Players see only the
 picture (`src/ui/pictures.ts`), and any equation holding one hides its value. The same picture
 can have different values in different rooms. `clues` on a room are solved equations carved on
@@ -62,6 +71,11 @@ the wall that show how to read them. `riddle: true` on a chest hides all feedbac
 chests may only hold stars. The way out of a riddle level is an easy riddle itself, using only pictures
 whose value is carved on the wall by itself. Every other equation there needs a picture too. So those levels
 must be optional: a test checks that the hub has enough stars without them.
+
+Nothing in a level moves unless the screen changes shape. `spotsIn` in `layout.ts` gives everything
+in a room a box that depends only on the level, and spaces are all one size, so filling, solving
+and emptying things changes nothing around them. Equations stack in rows (`_ _ _` over `= 10`) on
+doors between rooms side by side, and wherever a room is too narrow for one line.
 
 `narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
 

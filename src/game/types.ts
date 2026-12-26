@@ -14,13 +14,21 @@ export interface Room {
   id: string;
   /** Position and size on the map, in map pixels. */
   x: number; y: number; w: number; h: number;
+  /** Equations wider than this are stacked in rows. Set by layout.ts. */
+  fits?: number;
   name?: string;
-  /** Loose tiles that can be picked up here. */
+  /** Loose tiles. The player gets them as soon as the room opens. */
   tiles?: Tile[];
   /** Two-sided equations that hold tiles. Only one side can be taken apart at a time. */
   vaults?: { id: string; eq: EquationText }[];
   /** Locked boxes. Solving one gives its contents and returns the tiles used. */
   chests?: Chest[];
+  /**
+   * A forge has blank spaces on the left and makes their result on the right as a single tile. While
+   * the player has that tile, the ones that made it are locked in, until one of the same value comes
+   * back. Written "_ _ _ = _". It makes any value, so don't let a puzzle need an unusual one.
+   */
+  forges?: { id: string; eq: EquationText }[];
   /** Equations that hold a star. It shines, and counts at the exit, only while the equation is true. */
   lamps?: { id: string; eq: EquationText }[];
   /** Boxes that open for a number of stars (used by the hub). The stars are spent for good. */

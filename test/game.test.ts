@@ -5,11 +5,13 @@ import { analyse } from '../src/game/analyse.ts';
 import { check, parseEquation } from '../src/game/equation.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
-import { equationIds, newState, pickUp, openStarChest, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
+import { equationIds, newState, openStarChest, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
 import { arrivals } from '../src/game/arrivals.ts';
 import { hasRiddles, mostStars, starsNow } from '../src/game/stars.ts';
 import { levelById } from '../src/worlds/index.ts';
-import { upright } from '../src/game/layout.ts';
+import { slotSize, spotsIn, upright } from '../src/game/layout.ts';
+import { evaluate, tileFor, tileValue } from '../src/math/expr.ts';
+import { equal } from '../src/math/value.ts';
 import type { Level } from '../src/game/types.ts';
 
 const LEVELS = WORLDS.flatMap(w => w.levels), all = [...LEVELS, ...WORLDS.map(hubWithRewards)];
@@ -21,37 +23,32 @@ for (const l of all) test(`${l.id} can be solved`, () => assert.ok(solve(l).step
 test('taking a tile from a door closes it, and one-sided doors only work from their side', () => {
   const l = level('borrowed');
   let s = newState(l);
-  for (const i of [0, 1, 2]) s = ok(pickUp(l, s, 'a', i));
   s = ok(place(l, ok(place(l, s, '7', 'd1', 0)), '×', 'd1', 1));
   assert.equal(take(l, ok(walk(l, s, 'b')), 'd1', 0).ok, false);
   assert.equal(walk(l, ok(take(l, s, 'd1', 0)), 'b').ok, false);
 });
-const grab = (l: Level, s: State, room: string) => {
-  s = ok(walk(l, s, room));
-  l.rooms.find(r => r.id === room)!.tiles?.forEach((_, i) => { s = ok(pickUp(l, s, room, i)); });
-  return s;
-};
+const enter = (l: Level, s: State, room: string) => ok(walk(l, s, room));
 const fill = (l: Level, s: State, id: string, row: (string | null)[]) => row.reduce((t, x, i) => (x ? ok(place(l, t, x, id, i)) : t), s);
 const has = (s: State) => [...s.inventory].sort().join(' ');
 
 test('a door that stays open returns its tiles, and so does a chest, with its contents', () => {
   const l = level('behind');
-  let s = fill(l, grab(l, newState(l), 'a'), 'd1', ['2', '×', '6']);
-  assert.equal(has(s), '2 6 ×');
-  s = fill(l, grab(l, s, 'b'), 'c1', ['2', '+', '6']);
+  let s = fill(l, newState(l), 'd1', ['2', '×', '6']);
+  assert.equal(has(s), '+ 2 6 ×'); // with the + from the room behind it
+  s = fill(l, enter(l, s, 'b'), 'c1', ['2', '+', '6']);
   assert.equal(has(s), '+ 2 3 6 ×');
   assert.equal(place(l, s, '2', 'c1', 0).ok, false);
   assert.ok(walk(l, s, 'a').ok);
 });
 test('a two-way door can be shut behind the player and opened from inside', () => {
   const l = level('carry');
-  let s = fill(l, grab(l, newState(l), 'a'), 'd1', ['6']);
+  let s = fill(l, newState(l), 'd1', ['6']);
   s = ok(take(l, ok(walk(l, s, 'b')), 'd1', 0));
   assert.deepEqual([...reachableRooms(l, s)], ['b']);
   assert.ok(walk(l, ok(place(l, s, '6', 'd1', 2)), 'a').ok);
 });
 test('spaces can be left blank', () => {
-  const l = level('carry'), s = fill(l, grab(l, newState(l), 'a'), 'd1', [null, '6']);
+  const l = level('carry'), s = fill(l, newState(l), 'd1', [null, '6']);
   assert.ok(walk(l, s, 'b').ok);
 });
 test('each two-way door changes the puzzle, not just the number of steps to walk through it', () => {
@@ -65,7 +62,6 @@ test('only one side of a vault can be taken apart', () => {
   const l = level('vault');
   let s = newState(l);
   assert.equal(take(l, s, 'v1', 0).ok, false);
-  for (const i of [0, 1]) s = ok(pickUp(l, s, 'a', i));
   s = ok(place(l, ok(place(l, s, '5', 'v1', 1)), '7', 'v1', 2));
   assert.ok(take(l, s, 'v1', 1).ok);
   s = ok(take(l, s, 'v1', 0));
@@ -76,12 +72,12 @@ test('only one side of a vault can be taken apart', () => {
 
 test('two tiles in one equation can trade places, but not across a vault', () => {
   const l = level('euler');
-  let s = fill(l, grab(l, newState(l), 'a'), 'd1', ['0', '2']);
+  let s = fill(l, newState(l), 'd1', ['0', '2']);
   assert.equal(walk(l, s, 'b').ok, false);
   s = ok(shift(l, s, 'd1', 0, 1));
   assert.deepEqual(s.slots.d1, ['2', '0']);
   assert.ok(walk(l, s, 'b').ok);
-  const v = level('vault'), t = fill(v, grab(v, newState(v), 'a'), 'v1', [null, '5', '7']);
+  const v = level('vault'), t = fill(v, newState(v), 'v1', [null, '5', '7']);
   assert.equal(shift(v, t, 'v1', 0, 1).ok, false);
 });
 
@@ -104,11 +100,10 @@ test('every move can be reversed', () => {
       const rooms = [...reachableRooms(l, s)], was = s.at;
       s = ok(walk(l, s, rooms[rnd(rooms.length)]!));
       assert.ok(walk(l, s, was).ok);
-      l.rooms.find(r => r.id === s.at)!.tiles?.forEach((_, i) => { const o = pickUp(l, s, s.at, i); if (o.ok) s = o.state; });
       const m = placements(l, s);
       if (!m.length) continue;
       const { next, back } = m[rnd(m.length)]!;
-      if (Object.keys(next.opened).length === Object.keys(s.opened).length) assert.equal(shape(ok(back(next))), shape(s), l.id);
+      if (Object.keys(next.opened).length === Object.keys(s.opened).length && next.picked.length === s.picked.length) assert.equal(shape(ok(back(next))), shape(s), l.id);
       else assert.ok(next.inventory.length >= s.inventory.length);
       s = next;
     }
@@ -171,7 +166,7 @@ test('every star can be taken out of a level at once, and each extra one is extr
 test('a door is gold when nothing else could want its tiles', () => {
   // Chests hand tiles back. Only lamps, vaults and other plain doors compete for them.
   for (const l of STAR_WORLD.levels) {
-    const plain = l.doors.filter(d => !d.stays).length, holders = l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.vaults ?? [])]).length;
+    const plain = l.doors.filter(d => !d.stays).length, holders = l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.vaults ?? []), ...(r.forges ?? [])]).length;
     assert.ok(!plain || plain + holders > 1, l.id);
   }
 });
@@ -189,13 +184,50 @@ test('at every point in the hub there are at least a quarter more stars in reach
 });
 test('a lamp counts only while its equation is true, and stars never go in equations', () => {
   const l = level('s-lamp');
-  let s = fill(l, grab(l, newState(l), 'a'), 'l1', ['2', '+', '6']);
+  let s = fill(l, newState(l), 'l1', ['2', '+', '6']);
   assert.equal(starsNow(l, s), 2);
   assert.equal(starsNow(l, ok(take(l, s, 'l1', 0))), 1);
   assert.equal(place(l, { ...s, inventory: ['★'] }, '★', 'd1', 0).ok, false);
 });
+test('a forge makes one tile, and holds what made it until an equal one comes back', () => {
+  const l = level('s-forge');
+  let s = fill(l, newState(l), 'f1', ['4', '×']);
+  assert.equal(s.slots.f1![3], null);
+  s = ok(place(l, s, '6', 'f1', 2));
+  assert.equal(s.slots.f1![3], '24');
+  assert.equal(place(l, s, '2', 'f1', 3).ok, false);
+  assert.equal(ok(take(l, s, 'f1', 0)).slots.f1![3], null);
+  s = ok(take(l, s, 'f1', 3));
+  assert.equal(has(s), '+ 2 24');
+  for (const o of [take(l, s, 'f1', 0), shift(l, s, 'f1', 0, 2), place(l, s, '2', 'f1', 0), place(l, s, '2', 'f1', 3)]) assert.equal(o.ok, false);
+  s = ok(place(l, s, '24', 'f1', 3));
+  assert.ok(take(l, s, 'f1', 0).ok);
+  // It takes more than a number, and pictures would give themselves away.
+  assert.equal(fill(l, newState(l), 'f1', ['4']).slots.f1![3], null);
+  assert.equal(place(l, newState(l, ['dog:4']), 'dog:4', 'f1', 0).ok, false);
+});
+test('a forge can make any value, exactly', () => {
+  for (const [text, tile] of [['3 − 5', '−2'], ['1 ÷ 3', '1/3'], ['√ 8', '√8'], ['√ 9', '3'], ['π × 1', 'π'], ['−2 ^ 2', '4'], ['4 − 4', '0'], ['5/3 × 3', '5']] as const) assert.equal(tileFor(evaluate(text.split(' '))), tile);
+  for (const text of ['π × 2', '√ 2 + 1', '2 ^ π', '2 ^ 1/3', '1 ÷ π', '3 − e', '9 ^ 9 ^ 2', '−5/3 ^ 3', '√ 1/2']) {
+    const v = evaluate(text.split(' ')), t = tileFor(v);
+    assert.ok(!/\s/.test(t) && equal(tileValue(t), v) && tileFor(tileValue(t)) === t, `${text}: ${t}`);
+  }
+});
+test('no level needs a forge to make anything but a whole number', () => {
+  for (const l of all.filter(x => x.rooms.some(r => r.forges))) for (let n = 1; n <= mostStars(l); n++)
+    assert.equal(solve(l, 200_000, n, true).steps?.length, solve(l, 200_000, n).steps!.length, l.id);
+});
+test('nothing in a room overlaps or reaches outside it', () => {
+  for (const l of [...all, ...all.map(upright)]) for (const r of l.rooms) {
+    const spots = [...spotsIn(r, slotSize(l.rooms))];
+    for (const [id, a] of spots) {
+      assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= r.w && a.y + a.h <= r.h, `${l.id}: ${id} reaches out of ${r.id}`);
+      for (const [other, b] of spots) if (id !== other) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${l.id}: ${id} ${other}`);
+    }
+  }
+});
 test('a star chest uses up its stars and gives its tiles once', () => {
-  const l = STAR_WORLD.hub, s = newState(l, ['★', '★', '★']);
+  const l = STAR_WORLD.hub, s = { ...newState(l, ['★', '★', '★']), inventory: ['★', '★', '★'] };
   const t = ok(openStarChest(l, s, 'k1'));
   assert.equal(has(t), '6 ★');
   assert.equal(openStarChest(l, t, 'k1').ok, false);
@@ -224,7 +256,7 @@ test('arrivals account for every tile gained, and say where it came from', () =>
     for (let i = 0; i < 12000; i++) {
       const room = pick(level.rooms), eq = pick(equationIds(level)), row = s.slots[eq]!, slot = pick([...row.keys()]);
       const o = pick([
-        () => walk(level, s, room.id), () => pickUp(level, s, s.at, pick([0, 1, 2, 3])), () => take(level, s, eq, slot),
+        () => walk(level, s, room.id), () => take(level, s, eq, slot),
         () => (s.inventory.length ? place(level, s, pick(s.inventory), eq, slot) : walk(level, s, room.id)),
       ])();
       if (!o.ok) continue;

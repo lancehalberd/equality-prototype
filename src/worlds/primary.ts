@@ -5,7 +5,7 @@ import type { World } from '../game/types.ts';
 const LEVELS: LevelPlan[] = [
   {
     id: 'p-start', title: 'Way in', reward: '8',
-    intro: 'Pick up a tile, then click a blank space to place it. A true equation opens the door, and you can take your tiles back at any time.',
+    intro: 'Click a tile, then click a blank space to place it. A true equation opens the door, and you can take your tiles back at any time.',
     hint: 'Once you have what’s behind the first door, it can close again.',
     start: 'a',
     rooms: [

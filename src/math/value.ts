@@ -202,3 +202,15 @@ export function format(v: Value): string {
   }
   return out.length > 22 ? decimal : out;
 }
+
+/** The value as text that `decode` reads back exactly. For storing, not for showing. */
+export const encode = (v: Value): string =>
+  v.terms ? [...v.terms.values()].map(t => [fStr(t.c), ...t.p.map(([b, e]) => `${b}^${fStr(e)}`)].join('*')).join(';') : `~${v.num}`;
+export function decode(text: string): Value {
+  if (text[0] === '~') return approx(Number(text.slice(1)));
+  const read = (s: string) => { const [n, d = '1'] = s.split('/') as [string, string?]; return frac(BigInt(n), BigInt(d)); };
+  return fromTerms(text.split(';').map(term => {
+    const [c, ...powers] = term.split('*') as [string, ...string[]];
+    return { c: read(c), p: powers.map(x => { const [b, e] = x.split('^') as [string, string]; return [b, read(e)] as const; }) };
+  }));
+}

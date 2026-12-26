@@ -1,14 +1,15 @@
 /** Input, animation and moving between levels. */
 import { STAR, type Tile } from '../math/expr.ts';
+import { format } from '../math/value.ts';
 import type { Level, World } from '../game/types.ts';
 import { exists, isHub, levelById, WORLDS, worldOf } from '../worlds/index.ts';
 import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
-import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, pickUp, place, settle, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
+import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, settle, settles, shift, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
 import { arrivals, type Source } from '../game/arrivals.ts';
 import { makeFlights, middle, type Flight, type Point } from './fly.ts';
-import { upright } from '../game/layout.ts';
+import { floorSpot, slotSize, upright } from '../game/layout.ts';
 import { load, store } from './save.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -19,7 +20,7 @@ const flights = makeFlights(tray);
 const save = load();
 let level: Level = WORLDS[0]!.hub, state: State = newState(level), history: State[] = [], sel: Selection = null;
 /** Close up or the whole map, once the player has chosen. Until then, close up only where the whole map is too small to play on. */
-let closeUp: boolean | null = null, zoomedIn = false;
+let closeUp: boolean | null = null, zoomedIn = false, scale = 1;
 
 /* ---------- drawing ---------- */
 
@@ -41,7 +42,8 @@ function fit() {
   const k = !near ? whole : !phone ? Math.max(1, whole) : across > 0.54 && across > whole * 1.08 ? across : (whole + 1) / 2;
   $('zoom').hidden = whole >= 0.95;
   $('zoom').textContent = near ? (phone ? 'Map' : 'Whole map') : phone ? 'Zoom' : 'Zoom in';
-  zoomedIn = near;
+  zoomedIn = near; scale = k;
+  board.style.setProperty('--slot', `${slotSize(level.rooms)}px`);
   $('sizer').style.cssText = `width:${w * k}px;height:${h * k}px`;
   board.style.transform = `scale(${k}) translate(${-left}px,${PAD}px)`;
 }
@@ -60,11 +62,13 @@ const CLOSE = '<button type="button" aria-label="Dismiss"><svg viewBox="0 0 28 2
 let telling = false;
 /** Redraws everything. The note says what happened, for screen readers and for agents that read the page. */
 function draw(note = '', tell = false) {
+  const results = () => new Map([...map.querySelectorAll<HTMLElement>('.forge')].map(f => [f.dataset.id, f.querySelector<HTMLElement>('.out .tile[data-eq]')]));
+  const made = new Map([...results()].map(([id, t]) => [id, t?.dataset.tile]));
   const openBefore = new Set([...map.querySelectorAll<HTMLElement>('.plaque.open')].map(e => e.dataset.id));
   const drawn = map.dataset.level === level.id;
   // Redrawing replaces every button, so put keyboard focus back on the same one.
   const f = document.activeElement as HTMLElement | null, d = f?.dataset ?? {};
-  const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d || d.pick ? `#tray [data-tile="${d.tile}"]` : null;
+  const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d ? `#tray [data-tile="${d.tile}"]` : null;
   map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, stars: save.stars ?? {}, decimals: !!save.decimals });
   $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
   tray.innerHTML = trayHtml(state, sel);
@@ -72,6 +76,7 @@ function draw(note = '', tell = false) {
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
   map.dataset.level = level.id;
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
+  if (drawn) for (const [id, t] of results()) if (t && t.dataset.tile !== made.get(id)) t.classList.add('struck');
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
   $('reset').hidden = isHub(level);
@@ -132,17 +137,21 @@ $('tip').onclick = () => { read = true; telling = false; $('tip').textContent = 
 /* ---------- moves ---------- */
 
 /** Everything about a level that a saved game depends on. */
-const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests, ...(r.lamps || r.starChests ? [r.lamps, r.starChests] : [])]), l.doors]);
+const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests, ...(r.lamps || r.starChests ? [r.lamps, r.starChests] : []), ...(r.forges ? [r.forges] : [])]), l.doors]);
 function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); (save.last ??= {})[worldOf(level.id).id] = level.id; save.where = level.id; save.states[level.id] = state; store(save); }
 
 /** Where a tile dragged by hand was let go. It flies from there, not from where it started. */
 let letGo: { tile: Tile; at: Point } | null = null;
 /** Finds where new tiles are coming from. Call it before redrawing, while they are still on the map. */
-function incoming(after: State): Flight[] {
-  const find = (s: Source) => 'pick' in s ? map.querySelector(`[data-pick="${s.pick}"]`)
-    : 'eq' in s ? map.querySelector(`[data-eq="${s.eq}"][data-slot="${s.slot}"]`)
+function incoming(after: State, before = state): Flight[] {
+  const find = (s: Exclude<Source, { pick: string }>) => 'eq' in s ? map.querySelector(`[data-eq="${s.eq}"][data-slot="${s.slot}"]`)
     : map.querySelectorAll(`[data-id="${s.chest}"] .lid .tile`)[s.index] ?? map.querySelector(`:is([data-id="${s.chest}"],[data-star="${s.chest}"]) .lid`);
-  return arrivals(level, state, after).flatMap(({ tile, from, earned }) => {
+  const floor = (key: string): Point => {
+    const [id, i] = key.split(':') as [string, string], p = floorSpot(level.rooms.find(r => r.id === id)!, Number(i)), o = board.getBoundingClientRect();
+    return { x: o.left + p.x * scale, y: o.top + p.y * scale, size: 42 * scale };
+  };
+  return arrivals(level, before, after).flatMap(({ tile, from, earned }) => {
+    if ('pick' in from) return [{ tile, from: floor(from.pick), earned }];
     if (!earned && letGo?.tile === tile) return [{ tile, from: letGo.at, earned }];
     const el = find(from);
     return el ? [{ tile, from: middle(el), earned }] : [];
@@ -168,10 +177,11 @@ function act(moves: ((s: State) => Outcome)[], works?: string): boolean {
   const box = level.rooms.flatMap(r => r.chests ?? []).find(b => won.includes(b.id));
   const lit = lampsOf(level).some(x => isLit(level, s, x.id) && !isLit(level, before, x.id));
   const bought = level.rooms.flatMap(r => r.starChests ?? []).find(b => won.includes(b.id));
-  draw(bought ? `You used ${bought.stars} stars and got ${bought.tiles.join('  ')}.` : box?.tiles.includes(STAR) ? 'You found a star, and have your tiles back.' : box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
+  const found = s.picked.length > before.picked.length ? ` You collected ${s.inventory.slice(-(s.picked.length - before.picked.length)).join('  ')}.` : '';
+  draw((bought ? `You used ${bought.stars} stars and got ${bought.tiles.join('  ')}.` : box?.tiles.includes(STAR) ? 'You found a star, and have your tiles back.' : box ? `The chest opened. You got ${box.tiles.join('  ')} and your tiles back.`
     : won.length ? 'The door is open for good, and you have your tiles back.'
     : lit ? 'The lamp is lit. Keep it that way until you finish to win its star.'
-    : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : '');
+    : shut ? 'The door closed.' : opened ? 'The door opened. Click the next room to walk in.' : '') + found);
   flights.fly(coming);
   if (path.length > 1) animateWalk(path); else stand();
   follow(works, opened);
@@ -183,10 +193,6 @@ const go = (room: string) => (s: State) => walk(level, s, room);
 function walkTo(room: string) {
   if (room !== state.at) act([go(room)]);
   else if (isDone(level, state)) finish();
-}
-function pick(key: string): boolean {
-  const [room, i] = key.split(':') as [string, string];
-  return act([go(room), s => pickUp(level, s, room, Number(i))]);
 }
 /** Redraws with a new selection, keeping whatever the last move reported. */
 function select(next: Selection, note = '') { sel = next; draw($('status').textContent || note, telling); }
@@ -223,11 +229,6 @@ const deliver = (tile: Tile, eq: string, slot: number) => (s: State): Outcome =>
   const w = walk(level, s, room);
   return w.ok ? place(level, w.state, tile, eq, slot) : w;
 };
-/** Drags a loose tile straight into an equation: walk to it, pick it up, walk on, place it. */
-function carryLoose(key: string, tile: Tile, eq: string, slot: number): boolean {
-  const [room, i] = key.split(':') as [string, string];
-  return act([go(room), s => pickUp(level, s, room, Number(i)), deliver(tile, eq, slot)], eq);
-}
 /**
  * Drags a tile from one space to another. Taking it can close a door, so when it can be
  * taken from either side, use the side that still leads to where the tile is going.
@@ -269,9 +270,11 @@ function saved(l: Level): State | undefined {
 function enter(id: string, fresh = false) {
   level = laidOut(levelById(id));
   const old = saved(level);
-  state = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : newState(level);
+  const before = !fresh && old && (isHub(level) || !isDone(level, old)) ? old : { ...newState(level), inventory: [], picked: [] };
+  state = settle(level, before);
   history = []; sel = null; read = false;
   flights.clear(); keep(); draw(); fit(); stand(); centre();
+  flights.fly(incoming(state, before));
   const from = prize && map.querySelector(`[data-portal="${prize.id}"]`);
   if (from) { flights.fly(prize!.tiles.map(tile => ({ tile, from: { ...middle(from), size: 42 }, earned: true }))); prize = null; }
   const porch = porchSpot(level);
@@ -318,8 +321,8 @@ function finish() {
 }
 
 const RULES = `<h2>Rules</h2><ul>
-<li>Click a tile to pick it up, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
-<li>Or drag: from your tiles, from the floor of a room, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
+<li>Tiles lying in a room are yours as soon as it opens. Click a tile, then click a blank space to place it. You can also click the space first. Click a placed tile to take it back, or to swap it for the tile you’re holding. Click anywhere else to let go.</li>
+<li>Or drag: from your tiles, or from one equation to another. Drop on a placed tile to swap. The space that will take the tile is outlined.</li>
 <li>Click any room you can walk to. Clicking something in another room walks you there first.</li>
 <li>Most doors are open only while their equation is true. Yellow arrows show which side you can change a door from.</li>
 <li>Doors with a gold frame and chests only need solving once. You get your tiles straight back, and a chest gives you what’s inside.</li>
@@ -330,6 +333,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
+<li>A forge works out what’s on its left and makes it into a single tile, which you can take. The tiles you used stay locked in until you bring back a tile of the same value.</li>
 <li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional.</li>
 <li>In Star World, stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
@@ -339,7 +343,10 @@ const RULES = `<h2>Rules</h2><ul>
 
 /** Holding a tile, a click on a placed one swaps them, unless the tile was just taken from that same equation. */
 const wouldPut = (eq: string, slot: number): Tile | null =>
-  sel && 'tile' in sel && (!state.slots[eq]![slot] || sel.from !== eq) ? sel.tile : null;
+  sel && 'tile' in sel && !(isOutput(level, eq, slot) && state.slots[eq]![slot]) && (!state.slots[eq]![slot] || sel.from !== eq) ? sel.tile : null;
+
+/** Whether a forge is waiting for this very tile. */
+const takesBack = (eq: string, tile: Tile) => { const due = owed(level, state, eq); return !!due && settles(tile, due); };
 
 /** Where the mouse is. Null for touch, which has no hovering. */
 let mouse: { x: number; y: number } | null = null;
@@ -357,14 +364,13 @@ function preview() {
 }
 
 function press(el: Element | null) {
-  const t = el?.closest<HTMLElement>('[data-inv],[data-pick],[data-eq],[data-star],[data-portal],[data-leave],[data-room],[data-id]');
+  const t = el?.closest<HTMLElement>('[data-inv],[data-eq],[data-star],[data-portal],[data-leave],[data-room],[data-id]');
   if (!t) return;
   const d = t.dataset;
   if (d.star) return openWithStars(d.star);
   if (d.tile === STAR) {
     sel = null;
-    if (d.pick) pick(d.pick);
-    else draw(isHub(level) ? 'Click a blue chest to spend your stars on what’s inside.' : 'You’ll take this star with you when you finish.');
+    draw(isHub(level) ? 'Click a blue chest to spend your stars on what’s inside.' : 'You’ll take this star with you when you finish.');
     return;
   }
   if ('inv' in d) {
@@ -372,19 +378,15 @@ function press(el: Element | null) {
     if (sel && 'eq' in sel) return put(tile, sel.eq, sel.slot);
     sel = sel && sel.tile === tile ? null : { tile };
     draw(sel ? HELD : '');
-  } else if (d.pick) {
-    // A tile just picked up acts as if it was clicked again in the tray.
-    const tile = d.tile!;
-    if (sel && 'eq' in sel) {
-      const { eq, slot } = sel;
-      if (carryLoose(d.pick, tile, eq, slot)) select(spaceAfter(eq, slot));
-    } else if (pick(d.pick)) select({ tile }, HELD);
-    else select(null);
-  }
-  else if (d.eq) {
+  } else if (d.eq) {
     const slot = Number(d.slot);
     const tile = wouldPut(d.eq, slot);
     if (tile) put(tile, d.eq, slot);
+    // Only one value can go back into a forge, so there is no need to choose the tile first.
+    else if (isOutput(level, d.eq, slot) && !state.slots[d.eq]![slot]) {
+      const back = state.inventory.find(t => takesBack(d.eq!, t));
+      if (back) put(back, d.eq, slot); else draw(`The forge needs ${format(owed(level, state, d.eq)!)} back.`, true);
+    }
     // Clicking on along an equation takes one tile after another, so a row can be emptied click by click.
     else if (state.slots[d.eq]![slot]) lift(d.eq, slot, true);
     else { sel = { eq: d.eq, slot }; draw(state.inventory.length ? 'Now click a tile to put there.' : 'You have no tiles to put there yet.'); }
@@ -400,7 +402,7 @@ let drag: { tile: Tile; from: HTMLElement; x: number; y: number; ghost: HTMLElem
 let skipClick = false;
 document.addEventListener('pointerdown', e => {
   skipClick = false;
-  const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile');
+  const t = (e.target as Element).closest<HTMLElement>('#tray .tile, #map .tile[data-eq]');
   if (t && e.button === 0) drag = { tile: t.dataset.tile!, from: t, x: e.clientX, y: e.clientY, ghost: null, over: null };
 });
 /**
@@ -420,6 +422,7 @@ function dropTarget(e: PointerEvent): HTMLElement | null {
     if (far >= least) continue;
     const room = whereToStand(level, state, eq);
     if (!room || lockedReason(level, { ...state, at: room }, eq, Number(el.dataset.slot))) continue;
+    if (isOutput(level, eq, Number(el.dataset.slot)) && !takesBack(eq, drag!.tile)) continue;
     best = el; least = far;
   }
   return best;
@@ -466,14 +469,10 @@ function drop(e: PointerEvent, cancelled: boolean) {
   const chest = g.over?.dataset.star;
   g.ghost.remove(); g.over?.classList.remove('over'); skipClick = true; sel = null;
   if (cancelled) return;
-  if (g.tile === STAR) { if (chest) openWithStars(chest); else if (g.from.dataset.pick) pick(g.from.dataset.pick); return; }
+  if (g.tile === STAR) { if (chest) openWithStars(chest); return; }
   letGo = { tile: g.tile, at: { x: e.clientX, y: e.clientY, size: 50 } };
-  const at = document.elementFromPoint(e.clientX, e.clientY), to = dropTarget(e)?.dataset;
-  const { eq, slot, pick: loose } = g.from.dataset;
-  if (loose) {
-    if (to) carryLoose(loose, g.tile, to.eq!, Number(to.slot));
-    else if (at?.closest('footer')) pick(loose);
-  } else if (!eq) {
+  const to = dropTarget(e)?.dataset, { eq, slot } = g.from.dataset;
+  if (!eq) {
     if (to) put(g.tile, to.eq!, Number(to.slot));
   } else if (!to) lift(eq, Number(slot), false);
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
@@ -488,7 +487,7 @@ for (const box of [map, tray]) box.addEventListener('click', e => { if (skipClic
 
 // A click on anything but a tile or a space lets go of the selection. This runs before the click's own action.
 document.addEventListener('click', e => {
-  if (sel && !(e.target as Element).closest('[data-inv],[data-pick],[data-eq],#tip')) { sel = null; draw(); }
+  if (sel && !(e.target as Element).closest('[data-inv],[data-eq],#tip')) { sel = null; draw(); }
 }, true);
 
 function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }
@@ -507,7 +506,9 @@ $('menu').onclick = () => show(`<h2>${$('title').textContent}</h2><p>${level.int
 $('levels').onclick = () => show(`<h2>All levels</h2><p>For testing: jump straight into any level.</p>${worldOf(level.id).levels.map((l, i) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`).join('')}
 <div class="acts"><button class="go" data-do="close">Close</button></div>`);
 const idsIn = (w: World) => [w.hub, ...w.levels].map(l => l.id);
-const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || save.states[id]?.picked.length);
+/** Whether anything in a level has been moved or opened since it was first entered. */
+const touched = (id: string) => { const s = save.states[id]; return !!s && (Object.keys(s.opened).length > 0 || JSON.stringify(s.slots) !== JSON.stringify(newState(levelById(id)).slots)); };
+const started = (w: World) => idsIn(w).some(id => save.done.includes(id) || touched(id));
 function askReset(id: string) {
   const w = WORLDS.find(x => x.id === id)!;
   show(`<h2>Reset ${w.name}?</h2><p>This erases every finished level, every tile you’ve won and anything in progress in ${w.name}. It can’t be undone. Your other worlds aren’t affected.</p>

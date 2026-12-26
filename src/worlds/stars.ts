@@ -68,7 +68,7 @@ export const LEVELS: LevelPlan[] = [
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 1], tiles: ['2', '8', '1', '÷', '+'] },
-      { id: 'b', cell: [1, 1], tiles: ['2', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 3' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 9', tiles: ['★'] }] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 3' }], chests: [{ id: 'c1', eq: '_ _ _ = 9', tiles: ['★'] }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
@@ -83,7 +83,7 @@ export const LEVELS: LevelPlan[] = [
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 1], tiles: ['6', '3', '4', '+', '+'], vaults: [{ id: 'v1', eq: '[1] [×] [7] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 9' }] },
-      { id: 'b', cell: [1, 1], tiles: ['2', '4', '×'], lamps: [{ id: 'l2', eq: '_ _ _ = 5' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 16', tiles: ['★'] }] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '4', '×'], lamps: [{ id: 'l2', eq: '_ _ _ = 5' }], chests: [{ id: 'c1', eq: '_ _ _ = 16', tiles: ['★'] }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [

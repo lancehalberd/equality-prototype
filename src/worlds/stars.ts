@@ -92,13 +92,13 @@ const LEVELS: LevelPlan[] = [
     ],
   },
   {
-    id: 's-legs', title: 'Menagerie', intro: 'The wall shows you how to read the pictures. Riddles are extra, so you can leave whenever you like.', hint: '',
+    id: 's-legs', title: 'Menagerie', intro: 'The wall shows you how to read the pictures.', hint: '',
     start: 'a',
     rooms: [
       { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['2', '5', '6', '7', '+', '×'], chests: [{ id: 'c1', eq: 'ant:6 + bird:2 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: 'spider:8 + ant:6 + snake:0 = _ _ _', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 12', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'ant:6 + ant:6 = _ _ _', stays: true }],
   },
   {
     id: 's-sides', title: 'Gallery', intro: 'Some of these pictures are tiles, so you can carry them.', hint: '',
@@ -107,7 +107,7 @@ const LEVELS: LevelPlan[] = [
       { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '×', 'triangle:3', 'pentagon:5', 'hexagon:6', 'octagon:8'], chests: [{ id: 'c1', eq: 'heptagon:7 + square:4 = _ _ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ × _ = 40', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 18', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'pentagon:5 + pentagon:5 = _ _ _', stays: true }],
   },
   {
     id: 's-area', title: 'Two walls', intro: 'The same pictures don’t have to mean the same thing in every room.', hint: '',
@@ -119,17 +119,17 @@ const LEVELS: LevelPlan[] = [
     ],
     doors: [
       { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 13', stays: true },
-      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 17', stays: true },
+      { id: 'd2', a: 'a', b: 'x', eq: 'half2x2:3 + tile3x2:4 = _ _ _', stays: true },
     ],
   },
   {
     id: 's-slices', title: 'Slices', intro: 'These pictures are smaller than 1.', hint: '',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['3', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], chests: [{ id: 'c1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
+      { id: 'a', cell: [0, 0], clues: ['pie1of4:1/4 = 1 ÷ 4', 'pie1of2:1/2 + pie1of4:1/4 = 3 ÷ 4'], tiles: ['1', '3', '6', '+', '÷', 'pie1of2:1/2', 'pie1of3:1/3', 'pie1of6:1/6', 'pie3of8:3/8'], chests: [{ id: 'c1', eq: 'pie3of8:3/8 + pie1of8:1/8 = _ ÷ _', tiles: ['★'], riddle: true }, { id: 'c2', eq: '_ + _ + _ = 1', tiles: ['★'], riddle: true }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9', stays: true }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'pie1of3:1/3 = _ ÷ _', stays: true }],
   },
 ];
 

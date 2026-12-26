@@ -39,7 +39,7 @@ export interface Chest {
   id: string;
   eq: EquationText;
   tiles: Tile[];
-  /** Gives no feedback on wrong answers. Only for extras: nothing needed to finish a level goes in one. */
+  /** Gives no feedback on wrong answers. Only for extras: it holds stars, and nothing needed to finish a level. */
   riddle?: boolean;
   /** Show "?" in place of the contents until it is opened. */
   hidden?: boolean;

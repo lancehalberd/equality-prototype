@@ -330,7 +330,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
-<li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. You never need a riddle to finish a level.</li>
+<li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional.</li>
 <li>In Star World, stars open blue chests. The stars are used up, but there are always enough for every chest you can reach.</li>
 <li>Every move can be reversed, so you can’t get permanently stuck.</li></ul>
 <div class="acts"><button class="go" data-do="close">Back to the game</button></div>`;
@@ -494,7 +494,7 @@ document.addEventListener('click', e => {
 function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
-$('hint').onclick = () => draw(hasRiddles(level) ? 'No hints for riddles. You can always finish without solving them.' : level.hint, true);
+$('hint').onclick = () => draw(hasRiddles(level) ? 'No hints for riddles, but these levels are optional. The wall shows how to read the pictures.' : level.hint, true);
 $('decimals').onclick = () => { save.decimals = !save.decimals; store(save); draw(); };
 $('zoom').onclick = () => {
   closeUp = !zoomedIn; fit(); centre();

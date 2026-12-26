@@ -58,8 +58,9 @@ chests in reach cost. `npm run solve` shows the fewest steps for each number of 
 A picture is written `name:value`, such as `spider:8` or `pie3of8:3/8`. Players see only the
 picture (`src/ui/pictures.ts`), and any equation holding one hides its value. The same picture
 can have different values in different rooms. `clues` on a room are solved equations carved on
-the wall that show how to read them. `riddle: true` on a chest hides all feedback. Riddles may
-only hold stars, and tests check that no level or hub needs one.
+the wall that show how to read them. `riddle: true` on a chest hides all feedback. Riddle
+chests may only hold stars. The way out of a riddle level is an easy riddle itself, so those levels
+must be optional: a test checks that the hub has enough stars without them.
 
 `narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
 

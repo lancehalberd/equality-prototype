@@ -145,7 +145,7 @@ function door(c: Ctx, d: Door): string {
   const unknown = !!c.s.opened[d.id]?.every(t => !t);
   const wrong = note(c, d.id);
   return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
-${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.stays ? 'Solve once' : 'Closed'))}</div>`;
+${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.eq.includes(':') ? 'Riddle' : d.stays ? 'Solve once' : 'Closed'))}</div>`;
 }
 
 const clue = (text: string) => `<div class="row">${text.split(' ').map(w => `<span class="fix ${tileKind(w) === 'picture' ? 'art' : ''}"${tileKind(w) === 'picture' ? ` role="img" aria-label="${say(w)}"` : ''}>${face(w)}</span>`).join('')}</div>`;

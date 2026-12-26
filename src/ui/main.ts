@@ -203,13 +203,13 @@ function near(eq: string): string | null {
   if (!room) draw('You can’t get to the side of that with the arrow.', true);
   return room;
 }
-function put(tile: Tile, eq: string, slot: number) {
+/** With `onward`, the next empty space is selected, so that a row can be filled tile by tile. */
+function put(tile: Tile, eq: string, slot: number, onward = !!sel && 'eq' in sel) {
   const room = near(eq);
   if (!room) return;
-  const quick = !!sel && 'eq' in sel;
-  if (act([go(room), s => place(level, s, tile, eq, slot)], eq)) select(quick ? spaceAfter(eq, slot) : null);
+  if (act([go(room), s => place(level, s, tile, eq, slot)], eq)) select(onward ? spaceAfter(eq, slot) : null);
 }
-/** When filling space by space, the next empty one on the same side. */
+/** The next empty space on the same side. */
 function spaceAfter(eq: string, slot: number): Selection {
   if (eq in state.opened) return null;
   const { eq: e } = equationOf(level, eq), row = state.slots[eq]!;
@@ -242,7 +242,7 @@ function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slo
     let s = state;
     return plan(room).every(m => { const o = m(s); if (o.ok) s = o.state; return o.ok; });
   };
-  act(plan([first, ...standingRooms(level, from)].find(works) ?? first), eq);
+  if (act(plan([first, ...standingRooms(level, from)].find(works) ?? first), eq)) select(spaceAfter(eq, slot));
 }
 
 function openWithStars(id: string) {
@@ -475,7 +475,7 @@ function drop(e: PointerEvent, cancelled: boolean) {
   letGo = { tile: g.tile, at: { ...g.at, size: HELD_SIZE } };
   const to = g.over?.dataset, { eq, slot } = g.from.dataset;
   if (!eq) {
-    if (to) put(g.tile, to.eq!, Number(to.slot));
+    if (to) put(g.tile, to.eq!, Number(to.slot), true);
   } else if (!to) lift(eq, Number(slot));
   else if (to.eq !== eq || to.slot !== slot) carryPlaced(eq, Number(slot), g.tile, to.eq!, Number(to.slot));
   letGo = null;

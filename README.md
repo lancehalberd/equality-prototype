@@ -86,3 +86,11 @@ way to spot shortcuts you did not intend.
 fills the `refill` template with random tiles for 30 seconds (seed 2), solves every result, and
 prints the best few: long shortest solution, nothing unused, few spare tiles, one way to finish.
 It finds candidates. Choosing the ones that teach something is still up to you.
+
+## Words for agents and screen readers
+
+The game shows no running commentary. What just happened, and what a held tile can do next, is still
+written to `#status` on every move, hidden from view but present in the page's text and accessibility tree.
+An agent that reads the page gets it; an agent that only looks at screenshots sees what a player sees.
+Pass `true` as the second argument of `draw` to show a note to players too. Only hints that were asked for
+and reasons for a refused move do.

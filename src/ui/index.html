@@ -28,11 +28,13 @@
   </div>
   <p id="intro"></p>
 </header>
-<p id="tip"></p>
+<div id="over"><p id="tip"></p></div>
 <main id="view" tabindex="-1"><div id="sizer"><div id="board"><div id="map"></div><div id="player" role="img" aria-label="You"></div></div></div></main>
 <footer>
-  <p id="status" role="status"></p>
-  <div id="tray" aria-label="Your tiles"></div>
+  <!-- What just happened, in words. Not shown: it is for screen readers, and for agents that read the page. -->
+  <p id="status" class="unseen-text" role="status"></p>
+  <div id="tray" role="group" aria-label="Your tiles"></div>
+  <div id="thumbs"></div>
 </footer>
 <dialog id="dialog"><div id="dialogBody"></div></dialog>
 <script>

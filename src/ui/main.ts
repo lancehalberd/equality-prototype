@@ -26,7 +26,7 @@ let closeUp: boolean | null = null, zoomedIn = false;
 /** A map that is taller than it is wide gets the layout that is too. */
 const UPRIGHT = matchMedia('(orientation:portrait)');
 const laidOut = (l: Level) => (UPRIGHT.matches ? upright(l) : l);
-UPRIGHT.addEventListener('change', () => { flights.clear(); level = laidOut(levelById(level.id)); draw($('status').textContent ?? ''); fit(); stand(); centre(); });
+UPRIGHT.addEventListener('change', () => { flights.clear(); level = laidOut(levelById(level.id)); draw($('status').textContent ?? '', telling); fit(); stand(); centre(); });
 
 const PAD = 46, PHONE = matchMedia('(max-width:640px),(max-height:500px)');
 function fit() {
@@ -46,7 +46,18 @@ function fit() {
   board.style.transform = `scale(${k}) translate(${-left}px,${PAD}px)`;
 }
 
-function draw(note = '') {
+/** On phones, the buttons used most sit beside the tiles, within reach of a thumb. */
+function arrange() {
+  if (PHONE.matches) $('thumbs').append($('undo'), $('hint'));
+  else { $('reset').before($('undo')); $('reset').after($('hint')); }
+}
+arrange();
+PHONE.addEventListener('change', arrange);
+
+/** Whether the note is shown over the map: only for a hint that was asked for, or the reason a move was refused. */
+let telling = false;
+/** Redraws everything. The note says what happened, for screen readers and for agents that read the page. */
+function draw(note = '', tell = false) {
   const openBefore = new Set([...map.querySelectorAll<HTMLElement>('.plaque.open')].map(e => e.dataset.id));
   const drawn = map.dataset.level === level.id;
   // Redrawing replaces every button, so put keyboard focus back on the same one.
@@ -61,11 +72,13 @@ function draw(note = '') {
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
-  $('tip').textContent = history.length || read ? '' : level.intro;
   $('reset').hidden = isHub(level);
   document.body.dataset.world = worldOf(level.id).id;
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
+  telling = tell && !!note;
+  $('tip').textContent = telling ? note : history.length || read ? '' : level.intro;
+  $('tip').classList.toggle('answer', telling);
   preview();
 }
 
@@ -111,7 +124,7 @@ function glide(pts: { x: number; y: number }[]) {
 
 /** Whether the player has put away the introduction that floats over the map on phones. */
 let read = false;
-$('tip').onclick = () => { read = true; $('tip').textContent = ''; };
+$('tip').onclick = () => { read = true; telling = false; $('tip').textContent = ''; };
 
 /* ---------- moves ---------- */
 
@@ -139,7 +152,7 @@ function act(moves: ((s: State) => Outcome)[], works?: string): boolean {
   const path = [s.at];
   for (const m of moves) {
     const o = m(s);
-    if (!o.ok) { draw(o.why); return false; }
+    if (!o.ok) { draw(o.why, true); return false; }
     if (o.state.at !== s.at) path.push(...route(level, s, o.state.at)!.slice(1));
     s = o.state;
   }
@@ -173,12 +186,12 @@ function pick(key: string): boolean {
   return act([go(room), s => pickUp(level, s, room, Number(i))]);
 }
 /** Redraws with a new selection, keeping whatever the last move reported. */
-function select(next: Selection, note = '') { sel = next; draw($('status').textContent || note); }
+function select(next: Selection, note = '') { sel = next; draw($('status').textContent || note, telling); }
 const HELD = 'Now click a blank space, or a placed tile to swap.';
 /** Walks to the equation if needed, or says why that is impossible. */
 function near(eq: string): string | null {
   const room = whereToStand(level, state, eq);
-  if (!room) draw('You can’t get to the side of that with the arrow.');
+  if (!room) draw('You can’t get to the side of that with the arrow.', true);
   return room;
 }
 function put(tile: Tile, eq: string, slot: number) {
@@ -230,7 +243,7 @@ function carryPlaced(from: string, fromSlot: number, tile: Tile, eq: string, slo
 
 function openWithStars(id: string) {
   const room = level.rooms.find(r => r.starChests?.some(c => c.id === id))!.id;
-  if (!route(level, state, room)) return draw('There’s no open way to that chest.');
+  if (!route(level, state, room)) return draw('There’s no open way to that chest.', true);
   sel = null;
   act([go(room), s => openStarChest(level, s, id)]);
 }
@@ -262,7 +275,7 @@ function enter(id: string, fresh = false) {
   if (porch && state.at === level.start) glide([{ x: porch.x + porch.w / 2, y: spot(state.at).y }, spot(state.at)]);
 }
 function leave() {
-  if (!route(level, state, level.start)) return draw('A closed door is between you and the way out.');
+  if (!route(level, state, level.start)) return draw('A closed door is between you and the way out.', true);
   show('<h2>Leave this level?</h2><p>Your progress here is saved. Come back through the same archway to carry on.</p><div class="acts"><button class="go" data-do="close">Stay</button><button class="plain" data-do="hub">Leave</button></div>');
 }
 
@@ -478,7 +491,7 @@ document.addEventListener('click', e => {
 function undo() { const s = history.pop(); if (s) { flights.clear(); const coming = incoming(s); state = s; sel = null; keep(); draw('Took back the last move.'); flights.fly(coming); stand(); } }
 $('undo').onclick = undo;
 $('reset').onclick = () => { const was = state; enter(level.id, true); history = [was]; draw('Level restarted. Undo brings it back.'); };
-$('hint').onclick = () => { $('status').textContent = hasRiddles(level) ? 'No hints for riddles. You can always finish without solving them.' : level.hint; };
+$('hint').onclick = () => draw(hasRiddles(level) ? 'No hints for riddles. You can always finish without solving them.' : level.hint, true);
 $('decimals').onclick = () => { save.decimals = !save.decimals; store(save); draw(); };
 $('zoom').onclick = () => {
   closeUp = !zoomedIn; fit(); centre();

@@ -21,9 +21,13 @@ main{flex:1;overflow:auto;display:flex;padding:14px;outline:0}
 #sizer{margin:auto;flex:none;position:relative}
 #board{position:absolute;left:0;top:0;transform-origin:0 0}
 footer{background:var(--deep);padding:8px 16px 14px}
-#status{margin:0 0 6px;min-height:24px;text-align:center;font-weight:600;color:#ffe08a}
+.unseen-text{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;min-height:54px;align-items:center}
-#tray .none{color:#b9c3f5}
+/* A hint, or why a move was refused, floats over the top of the map until the next move. */
+#over{position:relative;z-index:6}
+#tip{display:none;position:absolute;top:8px;left:8px;right:8px;width:fit-content;max-width:min(560px,calc(100% - 16px));margin:0 auto;padding:9px 14px;border-radius:9px;background:var(--glaze);color:var(--ink);line-height:1.35;box-shadow:0 4px 0 var(--shade)}
+#tip.answer:not(:empty){display:block;font-weight:600}
+#thumbs:empty{display:none}
 
 /* tiles */
 .tile{position:relative;display:inline-grid;place-items:center;min-width:42px;height:42px;padding:0 7px;border-radius:7px;background:var(--glaze);color:var(--ink);
@@ -153,19 +157,22 @@ dialog .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .world .got{font-weight:700;margin-top:4px}
 dialog :focus-visible{outline-color:var(--crimson)}
 .plain{min-height:44px;padding:0 16px;font-weight:600;border-radius:8px;box-shadow:inset 0 0 0 2px var(--ink)}
-#menu,#tip{display:none}
+#menu{display:none}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
 /* Phones, upright or on their side: only the buttons used in play stay out, and the introduction floats over the map until the first move. */
 @media(max-width:640px),(max-height:500px){
-header{padding:8px 10px}.head{flex-wrap:nowrap;gap:8px}h1{font-size:17px}
-nav{flex-wrap:nowrap;flex:none;gap:5px}nav button{padding:0 10px;font-size:15px;min-height:44px}
+header{padding:8px 10px}.head{flex-wrap:nowrap;gap:8px}h1{font-size:20px}
+nav{flex-wrap:nowrap;flex:none;gap:6px}nav button{padding:0 12px;font-size:15px;min-height:44px}
 #zoom{min-width:62px}#menu{display:block}#intro,#reset,#decimals,#help,#levels,#worlds{display:none}
-main{padding:8px}footer{padding:6px 10px 10px}
-#tip:not(:empty){display:block;position:fixed;z-index:6;left:8px;right:8px;top:68px;margin:0;padding:9px 12px;border-radius:9px;background:var(--glaze);color:var(--ink);font-size:14px;line-height:1.35;box-shadow:0 4px 0 var(--shade)}
+main{padding:8px}
+/* The buttons are as tall as two rows of tiles, so the map keeps its size while tiles come and go. */
+footer{padding:10px;display:flex;gap:10px;align-items:flex-end}#tray{flex:1;gap:8px;align-self:center}
+#thumbs{display:grid;gap:8px;flex:none}#thumbs button{min-width:66px;height:50px;border-radius:10px;background:var(--btn);font-weight:600;font-size:15px}#thumbs button:disabled{opacity:.45}
+#tip:not(:empty){display:block;font-size:14px}
 }
 @media(max-height:500px){
-body{display:grid;grid-template:auto 1fr/1fr 168px}header{grid-column:1/-1}
-footer{overflow:auto}#status{font-size:14px;line-height:1.3}#tip:not(:empty){right:176px}
+body{display:grid;grid-template:auto 1fr/1fr 168px}header{grid-column:1/-1}#over,main{grid-area:2/1}#over{align-self:start}
+footer{flex-direction:column;align-items:stretch;min-height:0}#tray{align-self:auto;overflow:auto;align-content:safe center;padding:10px 0}#tray .tile{height:44px;min-width:44px;padding:0 4px}#thumbs{grid-template-columns:1fr 1fr}#thumbs button{min-width:0}
 }
 @media(prefers-reduced-motion:reduce){.pop{animation:none}}
-@media(max-width:380px){h1{font-size:15px}nav{gap:4px}nav button{padding:0 8px}#zoom{min-width:58px}}
+@media(max-width:380px){h1{font-size:18px}}

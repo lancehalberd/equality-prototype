@@ -181,7 +181,7 @@ export function mapHtml(c: Ctx): string {
 const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, picture: 1.5, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
 export function trayHtml(s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
-  if (!kinds.length) return '<span class="none">Your tiles appear here when you pick them up.</span>';
+  if (!kinds.length) return '<span class="unseen-text">Your tiles appear here when you pick them up.</span>';
   return kinds.map(t => {
     const n = s.inventory.filter(x => x === t).length;
     return tileHtml(t, `data-inv data-count="${n}"`, `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : '', n > 1 ? `<span class="count">${n}</span>` : '');

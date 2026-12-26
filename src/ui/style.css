@@ -121,6 +121,8 @@ display:flex;flex-wrap:wrap;align-items:center;align-content:center;justify-cont
 .lamp .note{color:#e6e1ff}.lamp.lit .note{color:#ffeeba}
 .starchest{display:block;border-radius:16px 16px 8px 8px;background:#23408f;box-shadow:0 0 0 4px #a9c1ff,0 7px 0 4px var(--shade);color:#fff;min-width:104px;text-align:center}
 .starchest .lid{background:#3357b8;border-bottom-color:#a9c1ff}.price{display:block;padding:9px 10px 8px;font-size:14px;font-weight:600;line-height:20px}
+/* A price, not a prize: spaces for stars, faintly tinted for each one the player could put in. */
+.price .stars svg{stroke:#cfdcff;stroke-width:1.800}.price .stars svg.got{fill:#ffc93340;stroke:#ffe08a;stroke-width:1.800}
 .starchest.enough{box-shadow:0 0 0 4px var(--saffron),0 7px 0 4px var(--shade)}.starchest.enough .lid{border-bottom-color:var(--saffron)}button.starchest:hover{filter:brightness(1.1)}
 .starchest.open{background:var(--open);cursor:default}.starchest.open .lid{background:#084f40}
 .goal .stars{margin:2px 0;color:#fff}

@@ -1,5 +1,5 @@
 /** Reads a row of tiles as one side of an equation and works out its value. */
-import { type Value, MathError, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant, rational, asRational, encode, decode, equal } from './value.ts';
+import { type Value, MathError, derivative, integral, isFunction, format, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant, rational, asRational, encode, decode, equal } from './value.ts';
 import { frac } from './frac.ts';
 
 /**
@@ -7,22 +7,36 @@ import { frac } from './frac.ts';
  * radicals ("√2"), operators (+ − × ÷ ^ !) and the radical operator on its own ("√").
  * A forge can also make negative numbers and fractions ("−2", "5/3"), and anything else as "#" and
  * its exact value, such as "#2*3^1/2" for 2√3. Each is one tile: "−2" squared is 4.
+ * Functions of x are tiles too: "x", "sinx", "cosx" and "lnx", or "#3*x^2" for 3x².
  * A picture is "name:value", such as "dog:4" or "pie3of8:3/8". The player never sees the value.
  */
 export type Tile = string;
-export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture';
+export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture' | 'function';
 
 /** A star, carried like a tile but never part of an equation. */
 export const STAR = '★';
 const OPERATORS = ['+', '−', '×', '÷', '^', '√', '!', '(', ')'];
 
+/** Functions of x that come as one tile, and the base each is made of in value.ts. */
+const FUNCTIONS: Record<string, 'x' | 'sin' | 'cos' | 'ln'> = { x: 'x', sinx: 'sin', cosx: 'cos', lnx: 'ln' };
+/**
+ * Carved frames. "d/dx( … )" is a derivative. "∫ a b … dx" is an integral from a to b. "det( a b c d )" is
+ * a determinant, row by row. The limits and entries are one tile each: see `entry` in equation.ts.
+ */
+export const FRAMES = ['d/dx(', '∫', 'dx', 'det('];
+/** Stands for a limit or an entry that hasn't been filled in. */
+export const MISSING = '?';
+
 export function tileKind(t: Tile): TileKind {
+  if (t in FUNCTIONS || (t[0] === '#' && /\*(x|sin|cos|ln|exp)\^/.test(t))) return 'function';
+  if (FRAMES.includes(t)) return 'operator';
   return t === STAR ? 'star' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
 }
 
 export function tileValue(t: Tile): Value {
   if (t === 'π' || t === 'e') return constant(t);
   if (/^\d+$/.test(t)) return integer(BigInt(t));
+  if (FUNCTIONS[t]) return constant(FUNCTIONS[t]);
   if (t[0] === '#') return decode(t.slice(1));
   const [, minus, over, under] = /^(−?)(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
   if (over) return rational(frac(BigInt(over) * (minus ? -1n : 1n), BigInt(under ?? 1)));
@@ -36,10 +50,14 @@ export function tileValue(t: Tile): Value {
 export function tileFor(v: Value): Tile {
   const r = asRational(v);
   if (r) return `${r.n < 0n ? `−${-r.n}` : r.n}${r.d === 1n ? '' : `/${r.d}`}`;
-  for (const t of ['π', 'e']) if (equal(v, tileValue(t))) return t;
+  for (const t of ['π', 'e', ...Object.keys(FUNCTIONS)]) if (equal(v, tileValue(t))) return t;
+  if (isFunction(v)) return `#${encode(v)}`;
   const square = v.num < 1e6 ? Math.round(v.num * v.num) : 0;
   return v.terms && v.num > 0 && equal(v, sqrt(integer(square))) ? `√${square}` : `#${encode(v)}`;
 }
+
+/** What a function tile says, such as "sin x" or "3x²". */
+export const written = (t: Tile) => format(tileValue(t));
 
 /**
  * Order of operations, tightest first: ! then √ then ^ (right to left) then
@@ -75,6 +93,13 @@ export function evaluate(tiles: readonly Tile[]): Value {
     while (peek() === '!') { i++; v = factorial(v); }
     return v;
   }
+  function close(t: Tile) { if (peek() !== t) throw new MathError('This doesn’t read as maths'); i++; }
+  function entry(): Value {
+    const t = peek();
+    if (t === MISSING || !isNum(t)) throw new MathError('Every space around the frame needs a number');
+    i++;
+    return tileValue(t!);
+  }
   function atom(): Value {
     const t = peek();
     if (t === '(') {
@@ -84,6 +109,9 @@ export function evaluate(tiles: readonly Tile[]): Value {
       i++;
       return v;
     }
+    if (t === 'd/dx(') { i++; const v = sum(); close(')'); return derivative(v); }
+    if (t === '∫') { i++; const from = entry(), to = entry(), v = sum(); close('dx'); return integral(from, to, v); }
+    if (t === 'det(') { i++; const [a, b, c, d] = [entry(), entry(), entry(), entry()]; close(')'); return sub(mul(a, d), mul(b, c)); }
     if (!isNum(t)) throw new MathError(t === undefined ? 'It ends too early' : `${t} is out of place`);
     i++;
     return tileValue(t!);

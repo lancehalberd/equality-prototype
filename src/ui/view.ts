@@ -246,7 +246,7 @@ export function mapHtml(c: Ctx): string {
   return porch(c.level) + c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
 }
 
-const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, picture: 1.5, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
+const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, picture: 1.5, function: 1.7, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
 export function trayHtml(s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
   if (!kinds.length) return '<span class="unseen-text">You have no tiles.</span>';

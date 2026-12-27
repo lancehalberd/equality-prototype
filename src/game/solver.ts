@@ -27,6 +27,8 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
   const out: (Tile | null)[][] = [], known = new Set<string>(), cur = [...row], left = new Map<Tile, number>();
   for (const t of inv) left.set(t, (left.get(t) ?? 0) + 1);
   const cells = eq.cells, free = new Set(open);
+  /** Whether the entries that end here are an integral's limits. */
+  const isIntegral = (n: number) => { while (cells[n]?.entry) n--; const c = cells[n]; return !!c && 'fixed' in c && c.fixed === '∫'; };
   /** `starts`: at the start of a side or bracket, the only places a minus sign can lead. */
   const rec = (n: number, wantsNumber: boolean, depth: number, starts = false) => {
     if (out.length >= most) return;
@@ -43,6 +45,13 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
     }
     const c = cells[n]!;
     const use = (t: Tile) => {
+      if (c.entry) {
+        // The last limit of an integral starts what's inside it. The last entry of a determinant ends it.
+        if (tileKind(t) !== 'operator') { const more = !!cells[n + 1]?.entry, inside = !more && isIntegral(n); rec(n + 1, more || inside, depth, inside); }
+        return;
+      }
+      if (t === '∫' || t === 'det(' || t === 'd/dx(') { if (wantsNumber) rec(n + 1, true, depth + 1, true); return; }
+      if (t === 'dx') t = ')';
       if (wantsNumber) {
         if (t === '(') rec(n + 1, true, depth + 1, true);
         else if (t === '√' || (t === '−' && starts)) rec(n + 1, true, depth);
@@ -52,9 +61,11 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
       else if (tileKind(t) === 'operator' && t !== '(' && t !== '√') rec(n + 1, true, depth);
     };
     if ('fixed' in c) return use(c.fixed);
+    if (c.entry && !free.has(c.slot) && !cur[c.slot]) return;
     if (!free.has(c.slot)) { const t = cur[c.slot]; if (t) use(t); else rec(n + 1, wantsNumber, depth, starts); return; }
     for (const [t, k] of left) if (k) { left.set(t, k - 1); cur[c.slot] = t; use(t); left.set(t, k); }
     cur[c.slot] = null;
+    if (c.entry) return;
     rec(n + 1, wantsNumber, depth, starts);
   };
   rec(0, true, 0, true);

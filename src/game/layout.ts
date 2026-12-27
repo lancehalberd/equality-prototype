@@ -3,8 +3,8 @@
  * Sizes match what style.css draws, on the generous side. Each thing in a room is drawn inside the
  * box it is given here, so that nothing moves as the player fills, opens or empties things.
  */
-import { tileKind, type Tile } from '../math/expr.ts';
-import { parseEquation } from './equation.ts';
+import { tileKind, written, type Tile } from '../math/expr.ts';
+import { isTall, parseEquation } from './equation.ts';
 import type { Door, Level, Room } from './types.ts';
 
 /** A room by grid position, [column, row], in place of map pixels. */
@@ -19,13 +19,19 @@ type Box = [w: number, h: number];
  * The space an equation takes, on one line or stacked. Stacked, each side has a row of its own, with
  * the sign at the start of the next: "_ _ _" over "= 10". A row with nothing to fill in is shorter.
  */
+const carved = (t: Tile) => (isPicture(t) ? 64 : t === 'd/dx(' ? 52 : t === 'dx' ? 30 : t === '∫' ? 30 : t === 'det(' ? 8 : tileKind(t) === 'function' ? Math.max(20, written(t).length * 12) : Math.max(20, t.length * 14));
 export function equationSize(text: string, slot: number, stacked: boolean): Box {
   const eq = parseEquation(text);
   const rows = eq.sides.map((side, i): Box => {
     const cells = eq.cells.filter(c => c.side === side), tall = cells.some(c => !('fixed' in c) || isPicture(c.fixed));
-    return [(i ? 25 : 0) + cells.reduce((w, c) => w + 5 + (!('fixed' in c) ? slot : isPicture(c.fixed) ? 64 : Math.max(20, c.fixed.length * 14)), 0), tall ? slot : 30];
+    if (isTall(eq, side)) {
+      // Limits stand one above the other, and so do the rows of a determinant.
+      const entries = cells.filter(c => c.entry).length, wide = (i ? 25 : 0) + cells.reduce((w, c) => w + (c.entry ? 0 : 5 + (!('fixed' in c) ? slot : carved(c.fixed))), 0) + entries / 2 * (slot + 5);
+      return [wide, slot * 2 + 5];
+    }
+    return [(i ? 25 : 0) + cells.reduce((w, c) => w + 5 + (!('fixed' in c) ? slot : carved(c.fixed)), 0), tall ? slot : 30];
   });
-  return stacked ? [Math.max(...rows.map(r => r[0])), rows.reduce((h, r) => h + r[1], 0) + 5 * (rows.length - 1)] : [rows.reduce((w, r) => w + r[0], 0), slot];
+  return stacked ? [Math.max(...rows.map(r => r[0])), rows.reduce((h, r) => h + r[1], 0) + 5 * (rows.length - 1)] : [rows.reduce((w, r) => w + r[0], 0), Math.max(slot, ...rows.map(r => r[1]))];
 }
 export const doorSize = (d: Door, slot: number, stacked: boolean): Box => {
   if (d.stars) return [128, slot + 31];

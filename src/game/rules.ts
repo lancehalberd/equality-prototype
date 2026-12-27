@@ -8,7 +8,7 @@
 import { STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
 import { equal, format, type Value } from '../math/value.ts';
 import type { Level } from './types.ts';
-import { parseEquation, check, type Equation, type Result, type Side } from './equation.ts';
+import { parseEquation, check, isFramed, type Equation, type Result, type Side } from './equation.ts';
 import { reachableRooms, route, standingRooms } from './access.ts';
 
 export interface State {
@@ -84,7 +84,7 @@ export function settle(level: Level, s: State): State {
 
 /** What a forge makes from the tiles on its left. A number alone makes nothing: there has to be something to work out. */
 export function made(eq: Equation, row: readonly (Tile | null)[]): Value | null {
-  const works = row.some((t, i) => t && eq.slotSides[i] === 'L' && tileKind(t) === 'operator' && t !== '(' && t !== ')');
+  const works = isFramed(eq, 'L') ? row.some((t, i) => t && eq.slotSides[i] === 'L') : row.some((t, i) => t && eq.slotSides[i] === 'L' && tileKind(t) === 'operator' && t !== '(' && t !== ')');
   return (works && check(eq, row).of.L?.value) || null;
 }
 /** The value a forge is waiting to get back before it lets go of its tiles, or null if it isn't. */

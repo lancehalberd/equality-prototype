@@ -78,13 +78,14 @@ interface Ctx { level: Level; s: State; sel: Selection; done: string[]; stars: R
 
 /** Puts the cells of a side together, with limits beside their ∫ and the entries of a determinant in a square. */
 function framed(list: Cell[], html: string[]): string {
-  let out = '';
+  let out = '', open = 0;
   for (let i = 0; i < list.length; i++) {
     const x = list[i]!, sign = 'fixed' in x ? x.fixed : '';
     // The upper limit is written after the lower one, and drawn above it.
     if (sign === '∫') { out += `<span class="integral" role="img" aria-label="integral, from the lower number to the upper one"></span><span class="limits">${html[i + 2]}${html[i + 1]}</span>`; i += 2; }
     else if (sign === 'det(') { out += `<span class="det" role="group" aria-label="determinant">${html.slice(i + 1, i + 5).join('')}</span>`; i += 5; }
-    else if (sign === 'd/dx(') out += '<span class="fix ddx" role="img" aria-label="derivative of"><b>d</b><b>d<i>x</i></b></span><span class="fix paren">(</span>';
+    else if (sign === 'd/dx(' && ++open) out += '<span class="fix ddx" role="img" aria-label="derivative of"><b>d</b><b>d<i>x</i></b></span><span class="fix paren">(</span>';
+    else if (sign === ')' && open) { open--; out += '<span class="fix paren">)</span>'; }
     else if (sign === 'dx') out += '<span class="fix dx">d<i>x</i></span>';
     else out += html[i];
   }

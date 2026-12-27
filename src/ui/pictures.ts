@@ -40,6 +40,32 @@ const GRIDS: Record<string, Picture> = {
   ell: { say: 'L shape made of 3 squares', draw: onGrid([[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [0, 2]], 2, 2, '#5fd0ae') },
 };
 
+/**
+ * Graphs on squared paper, 5 squares by 4, seen from the bottom left. One with a triangle under the line
+ * is worth its slope, one with shading is worth the area, and a dot on top of a hill is worth 0: it's level there.
+ */
+function graph(inside: string): string {
+  const grid = [...Array.from({ length: 5 }, (_, i) => `M${11 * (i + 1) + 3} 4V48`), ...Array.from({ length: 4 }, (_, i) => `M3 ${4 + 11 * i}H58`)].join('');
+  return `<path d="${grid}" stroke="#a9b6e6" stroke-width="1"/>${inside}${line('M3 3V48H59', 2.400)}`;
+}
+const on = (x: number, y: number) => `${3 + 11 * x} ${48 - 11 * y}`;
+const LINE = '#cf2440';
+/** A line, with one step across and the matching step up or down marked under it. */
+const slope = (from: [number, number], to: [number, number], step: [number, number], rise: number) =>
+  graph(`<path d="M${on(...step)}L${on(step[0] + 1, step[1])}L${on(step[0] + 1, step[1] + rise)}" fill="none" stroke="${INK}" stroke-width="2" stroke-dasharray="3 2"/>${line(`M${on(...from)}L${on(...to)}`, 3, LINE)}`
+    + dot(3 + 11 * step[0], 48 - 11 * step[1], 2.600) + dot(14 + 11 * step[0], 48 - 11 * (step[1] + rise), 2.600));
+const area = (outline: [number, number][], over: [number, number][]) =>
+  graph(`<path d="M${outline.map(p => on(...p)).join('L')}z" fill="#5fd0aebb"/>${line(`M${over.map(p => on(...p)).join('L')}`, 3, LINE)}`);
+const GRAPHS: Record<string, Picture> = {
+  slope2: { say: 'graph of a line that goes up 2 for each 1 across, with that step marked', draw: slope([0, 0], [2, 4], [0, 0], 2) },
+  slope1: { say: 'graph of a line that goes up 1 for each 1 across, with that step marked', draw: slope([0, 0], [4, 4], [1, 1], 1) },
+  fall1: { say: 'graph of a line that goes down 1 for each 1 across, with that step marked', draw: slope([0, 4], [4, 0], [1, 3], -1) },
+  fall2: { say: 'graph of a line that goes down 2 for each 1 across, with that step marked', draw: slope([1, 4], [3, 0], [1, 4], -2) },
+  top: { say: 'graph of a hill, with a dot at the very top', draw: graph(`<path d="M${on(1, 3)}H47" stroke="${INK}" stroke-width="2" stroke-dasharray="3 2"/>` + line(`M${on(0.5, 0)}Q${on(2.5, 6)} ${on(4.5, 0)}`, 3, LINE) + dot(30.500, 15, 3)) },
+  area3x2: { say: 'graph of a level line at height 2, with the part under it shaded for 3 squares across', draw: area([[0, 0], [0, 2], [3, 2], [3, 0]], [[0, 2], [5, 2]]) },
+  ramp3: { say: 'graph of a line that goes up 1 for each 1 across, with the part under it shaded for 3 squares across', draw: area([[0, 0], [3, 3], [3, 0]], [[0, 0], [4, 4]]) },
+};
+
 /** "pie3of8": a circle cut into 8 with 3 filled in. */
 function pie(n: number, of: number): string {
   const p = (i: number) => { const a = (i / of - 0.25) * 2 * Math.PI; return `${(30 + 22 * Math.cos(a)).toFixed(1)} ${(26 + 22 * Math.sin(a)).toFixed(1)}`; };
@@ -58,7 +84,7 @@ function picture(tile: string): Picture {
   if (cut) return { say: `circle with ${cut[1]} of ${cut[2]} parts filled in`, draw: pie(Number(cut[1]), Number(cut[2])) };
   const warm = /^(above|below|zero)(\d)$/.exec(name);
   if (warm) return { say: warm[1] === 'zero' ? 'thermometer at the thick line' : `thermometer ${warm[2]} marks ${warm[1]} the thick line`, draw: thermometer(Number(warm[2]) * (warm[1] === 'below' ? -1 : 1)) };
-  const p = ANIMALS[name] ?? SHAPES[name] ?? GRIDS[name];
+  const p = ANIMALS[name] ?? SHAPES[name] ?? GRIDS[name] ?? GRAPHS[name];
   if (!p) throw new Error(`No picture called ${name}`);
   return p;
 }

@@ -241,7 +241,10 @@ export function format(v: Value): string {
 function formatFunction(v: Value): string {
   const up = (e: Frac) => (fEq(e, ONE) ? '' : [...fStr(e)].map(c => SUP[c] ?? 'ᐟ').join(''));
   const degree = (t: Term) => t.p.reduce((n, [b, e]) => n + (b === 'x' ? toNum(e) : b in FUNCTIONS ? 0.5 : 0), 0);
-  return [...v.terms!.values()].sort((a, b) => degree(b) - degree(a)).map((t, i) => {
+  // Highest power first, unless that would put a minus sign in front for no reason.
+  const terms = [...v.terms!.values()].sort((a, b) => degree(b) - degree(a)), first = terms.findIndex(t => t.c.n > 0n);
+  if (first > 0) terms.unshift(...terms.splice(first, 1));
+  return terms.map((t, i) => {
     const functions = t.p.filter(([b]) => b in FUNCTIONS), c = t.c.n < 0n ? fNeg(t.c) : t.c;
     const front = fromTerms([{ c, p: t.p.filter(([b]) => !(b in FUNCTIONS)) }]), plain = fEq(c, ONE) && functions.length === t.p.length;
     const words = functions.map(([b, e]) => (b === 'x' ? `x${up(e)}` : b === 'exp' ? `e${fEq(e, ONE) ? 'ˣ' : `${up(e)}ˣ`}` : `${b}${up(e)} x`)).sort((a, b) => a.length - b.length).join(' ');

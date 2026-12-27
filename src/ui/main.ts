@@ -374,6 +374,8 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Numbers next to each other don’t join up: 1 and 2 never make 12.</li>
 <li>Decimals, at the top, shows what each side is worth right now.</li>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
+<li>x is a tile too, and so are sin x and cos x. An equation with x in it has to be true for every x.</li>
+<li>d/dx( ) takes the derivative of what’s inside. ∫ takes the area under it, from the lower limit to the upper one. The spaces for limits, and the ones in a determinant, take one number each and can’t be left blank.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
 <li>A forge works out what’s on its left and makes it into a single tile, which you can take. The tiles you used stay locked in until you bring back a tile of the same value.</li>

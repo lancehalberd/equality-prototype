@@ -151,7 +151,7 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
     }
   }
   // Pictures stay out of every other level, so nobody has to solve one.
-  for (const l of all) if (!hasRiddles(l)) assert.ok(!JSON.stringify([l.rooms, l.doors.map(d => d.eq)]).match(/[a-z\d]:\d/), l.id);
+  for (const l of all) if (!hasRiddles(l)) assert.ok(!JSON.stringify([l.rooms, l.doors.map(d => d.eq)]).match(/[a-z\d]{2}:/), l.id);
 });
 test('everything carved on a wall is true', () => {
   for (const l of all) for (const r of l.rooms) for (const text of r.clues ?? []) assert.ok(check(parseEquation(text), []).solved, `${l.id}: ${text}`);

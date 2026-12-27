@@ -3,7 +3,7 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import { STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
+import { isHidden, STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
 import { asRational } from '../math/value.ts';
 import type { Level } from './types.ts';
 import { check, type Equation, type Side } from './equation.ts';
@@ -110,7 +110,7 @@ export function solve(level: Level, limit = 200_000, stars = 0, plain = false): 
       if (i < 0) return [];
       return [[`return ${s.inventory[i]} to ${id}`, { ...s, at, inventory: [...s.inventory.toSpliced(i, 1), ...row.filter(t => t !== null)], slots: { ...s.slots, [id]: row.map(() => null) } }]];
     }
-    const inv = s.inventory.filter(t => t !== STAR && tileKind(t) !== 'picture'), k = `${id}|${bag(inv)}`;
+    const inv = s.inventory.filter(t => t !== STAR && !isHidden(t)), k = `${id}|${bag(inv)}`;
     const left = { ...eq, cells: eq.cells.filter(c => c.side === 'L'), sides: ['L' as Side] };
     let rows = fills.get(k);
     if (!rows) fills.set(k, rows = fillings(left, row, row.flatMap((_, i) => (eq.slotSides[i] === 'L' ? [i] : [])), inv, Infinity, r => {

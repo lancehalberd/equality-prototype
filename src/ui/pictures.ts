@@ -46,9 +46,18 @@ function pie(n: number, of: number): string {
   return Array.from({ length: of }, (_, i) => `<path d="M30 26L${p(i)}A22 22 0 0 1 ${p(i + 1)}z" fill="${i < n ? '#ff8f5a' : '#fff'}" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/>`).join('');
 }
 
+/** "above3", "below2", "zero0": a thermometer that many marks above or below the thick line at zero. */
+function thermometer(n: number): string {
+  const y = (v: number) => 23 - v * 5, x = 25, c = n < 0 ? '#2f8fc4' : '#cf2440';
+  const marks = Array.from({ length: 9 }, (_, i) => i - 4).map(v => line(`M${x + 7} ${y(v)}H${x + (v ? 14 : 24)}`, v ? 1.8 : 4)).join('');
+  return `<rect x="${x - 5}" y="1" width="10" height="44" rx="5" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M${x} 45V${y(n)}" stroke="${c}" stroke-width="5"/><circle cx="${x}" cy="45" r="6" fill="${c}" stroke="${INK}" stroke-width="2"/>${marks}`;
+}
+
 function picture(tile: string): Picture {
   const name = tile.split(':')[0]!, cut = /^pie(\d+)of(\d+)$/.exec(name);
   if (cut) return { say: `circle with ${cut[1]} of ${cut[2]} parts filled in`, draw: pie(Number(cut[1]), Number(cut[2])) };
+  const warm = /^(above|below|zero)(\d)$/.exec(name);
+  if (warm) return { say: warm[1] === 'zero' ? 'thermometer at the thick line' : `thermometer ${warm[2]} marks ${warm[1]} the thick line`, draw: thermometer(Number(warm[2]) * (warm[1] === 'below' ? -1 : 1)) };
   const p = ANIMALS[name] ?? SHAPES[name] ?? GRIDS[name];
   if (!p) throw new Error(`No picture called ${name}`);
   return p;

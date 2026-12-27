@@ -2,12 +2,12 @@
  * Stars. Finishing a level is worth one. The rest are extra: some are picked up like tiles, and
  * some are held in a lamp, an equation whose star only counts if it is still true at the exit.
  */
-import { STAR } from '../math/expr.ts';
+import { STAR, tileKind } from '../math/expr.ts';
 import type { Level } from './types.ts';
 import { lampsOf, result, type State } from './rules.ts';
 
-/** Levels about reading pictures from the examples on the wall. They offer no hints. */
-export const hasRiddles = (l: Level) => l.rooms.some(r => r.clues?.length);
+/** Levels about reading pictures from the examples on the wall. They offer no hints. Clues about letters are ordinary algebra. */
+export const hasRiddles = (l: Level) => l.rooms.some(r => r.clues?.some(c => c.split(' ').some(t => tileKind(t) === 'picture')));
 export const givesStars = (l: Level) => !l.reward;
 export const isLit = (l: Level, s: State, lamp: string) => result(l, s, lamp).solved;
 /** What the player would leave with right now. */

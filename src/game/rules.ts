@@ -5,7 +5,7 @@
  * add tiles and ways to go, so a level can never become unwinnable. The exception is a star
  * chest, which uses up its stars: hubs need spare stars at every point, and a test checks that.
  */
-import { STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
+import { isHidden, STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
 import { equal, format, type Value } from '../math/value.ts';
 import type { Level } from './types.ts';
 import { parseEquation, check, isFramed, type Equation, type Result, type Side } from './equation.ts';
@@ -95,7 +95,7 @@ export function owed(level: Level, s: State, id: string): Value | null {
 /** Whether a space is the one where a forge puts what it makes. */
 export const isOutput = (level: Level, id: string, slot: number) => { const { eq, forge } = equationOf(level, id); return forge && eq.slotSides[slot] === 'R'; };
 /** A tile that would settle what a forge is owed. */
-export const settles = (t: Tile, due: Value) => t !== STAR && !['operator', 'picture'].includes(tileKind(t)) && equal(tileValue(t), due);
+export const settles = (t: Tile, due: Value) => t !== STAR && tileKind(t) !== 'operator' && !isHidden(t) && equal(tileValue(t), due);
 
 export const isDone = (level: Level, s: State) => !!level.rooms.find(r => r.id === s.at)?.goal;
 
@@ -132,7 +132,7 @@ export function place(level: Level, s: State, tile: Tile, id: string, slot: numb
   const why = lockedReason(level, s, id, slot);
   if (why) return no(why);
   if (equationOf(level, id).forge) {
-    if (tileKind(tile) === 'picture') return no('Pictures don’t go in a forge');
+    if (isHidden(tile)) return no(`${tileKind(tile) === 'letter' ? 'Letters' : 'Pictures'} don’t go in a forge`);
     const due = owed(level, s, id);
     if (isOutput(level, id, slot) && !due) return no('The forge fills that space itself');
     if (due && !settles(tile, due)) return no(`The forge needs ${format(due)} back`);

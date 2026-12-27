@@ -1,14 +1,14 @@
 /** Turns a level and its state into HTML. Reads the rules, never changes them. */
-import { STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
+import { isHidden, STAR, tileFor, tileKind, tileValue, written, type Tile } from '../math/expr.ts';
 import type { Chest, Door, Level, Room, StarChest } from '../game/types.ts';
 import { pictureHtml, pictureName } from './pictures.ts';
 import { givesStars, hasRiddles, mostStars, starsNow } from '../game/stars.ts';
 import { format, formatDecimal } from '../math/value.ts';
 import { doorSize, floorSpot, slotSize, spotsIn, stacks } from '../game/layout.ts';
-import { type Cell, check, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
+import { type Cell, check, isTall, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
 import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, starsWon, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
-import { floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
+import { floorName, floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
 import { trophyHtml } from './trophies.ts';
 
 export type Selection = { tile: Tile } | { eq: string; slot: number } | null;
@@ -20,7 +20,9 @@ export const starRow = (got: number, of: number) =>
   `<span class="stars">${Array.from({ length: of }, (_, i) => `<svg class="${i < got ? 'got' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>`).join('')}</span>`;
 /** What a forged tile says, kept short. The exact value is in the tile itself and in its label. */
 function short(t: Tile): string {
+  if (tileKind(t) === 'function') return written(t);
   const text = t[0] === '#' ? format(tileValue(t)).replaceAll(' ', '') : t;
+  if (tileKind(t) === 'letter') return t[0]!;
   if (text.length <= 6) return text;
   return `${t[0] === '#' ? '≈' : ''}${tileValue(t).num.toPrecision(3).replace('e+', 'e').replaceAll('-', '−')}`;
 }
@@ -32,9 +34,10 @@ function fraction(t: Tile): string {
 const isFraction = (t: Tile) => tileKind(t) === 'number' && t.includes('/');
 /** A tile's text size depends on how much there is to fit on it. */
 const fit = (t: Tile) => { const k = tileKind(t); return k === 'picture' || k === 'star' || isFraction(t) ? '' : `len${Math.min(6, short(t).length)}`; };
-export const face = (t: Tile) => (tileKind(t) === 'picture' ? pictureHtml(t) : isFraction(t) ? fraction(t) : t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : short(t));
+export const face = (t: Tile) => (tileKind(t) === 'picture' ? pictureHtml(t) : tileKind(t) === 'letter' ? `<i>${t[0]}</i>` : t === '<' || t === '>' ? esc(t) : isFraction(t) ? fraction(t) : t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : short(t));
 const NAMES: Record<string, string> = { '★': 'star', '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
-export const say = (t: Tile) => tileKind(t) === 'picture' ? pictureName(t) : NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t[0] === '#' ? format(tileValue(t)) : t.replace('−', 'minus ').replace('/', ' over '));
+const spoken = (t: Tile) => written(t).replaceAll('²', ' squared').replaceAll('³', ' cubed').replaceAll('−', 'minus ');
+export const say = (t: Tile) => tileKind(t) === 'picture' ? pictureName(t) : tileKind(t) === 'letter' ? `the letter ${t[0]}` : tileKind(t) === 'function' ? spoken(t) : NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t[0] === '#' ? format(tileValue(t)) : t.replace('−', 'minus ').replace('/', ' over '));
 
 export const tileHtml = (t: Tile, data: string, label: string, cls = '', extra = '') =>
   `<button type="button" class="tile ${tileKind(t)} ${fit(t)} ${cls}" ${data} data-tile="${t}" aria-label="${label}">${face(t)}${extra}</button>`;
@@ -73,9 +76,24 @@ ${Array.from({ length: of }, (_, i) => `<path transform="translate(${46 - of * w
 
 interface Ctx { level: Level; s: State; sel: Selection; done: string[]; stars: Record<string, number>; decimals: boolean }
 
+/** Puts the cells of a side together, with limits beside their ∫ and the entries of a determinant in a square. */
+function framed(list: Cell[], html: string[]): string {
+  let out = '';
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i]!, sign = 'fixed' in x ? x.fixed : '';
+    // The upper limit is written after the lower one, and drawn above it.
+    if (sign === '∫') { out += `<span class="integral" role="img" aria-label="integral, from the lower number to the upper one"></span><span class="limits">${html[i + 2]}${html[i + 1]}</span>`; i += 2; }
+    else if (sign === 'det(') { out += `<span class="det" role="group" aria-label="determinant">${html.slice(i + 1, i + 5).join('')}</span>`; i += 5; }
+    else if (sign === 'd/dx(') out += '<span class="fix ddx" role="img" aria-label="derivative of"><b>d</b><b>d<i>x</i></b></span><span class="fix paren">(</span>';
+    else if (sign === 'dx') out += '<span class="fix dx">d<i>x</i></span>';
+    else out += html[i];
+  }
+  return out;
+}
+
 function cells(c: Ctx, id: string, list: Cell[]): string {
   const near = whereToStand(c.level, c.s, id), used = c.s.opened[id];
-  return list.map(x => {
+  return framed(list, list.map(x => {
     if ('fixed' in x) return `<span class="fix ${tileKind(x.fixed) === 'picture' ? 'art' : ''}">${face(x.fixed)}</span>`;
     // Something opened for good shows how it was solved, each tile carved where it was.
     if (used) {
@@ -94,13 +112,15 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
     const free = near && !lockedReason(c.level, { ...c.s, at: near }, id, x.slot);
     const aim = c.sel && 'eq' in c.sel && c.sel.eq === id && c.sel.slot === x.slot;
     return `<button type="button" class="slot ${aim ? 'aim' : free && c.sel && 'tile' in c.sel && c.sel.tile !== STAR ? 'can' : ''}" ${data} aria-label="Empty space ${x.slot + 1}"></button>`;
-  }).join('');
+  }));
 }
 
-/** Pictures and riddles give nothing away: no values, and no word on what is wrong. */
+/** A chest that asks for a letter's value and holds the letter proves the player knows it, so there is nothing left to keep quiet about. */
+const isKnown = (c: Ctx, letter: Tile) => c.level.rooms.some(r => r.chests?.some(b => b.id in c.s.opened && b.tiles.includes(letter)));
+/** Pictures, riddles and letters still to be worked out give nothing away: no values, and no word on what is wrong. */
 const isSecret = (c: Ctx, id: string) =>
   c.level.rooms.some(r => r.chests?.some(b => b.id === id && b.riddle)) ||
-  [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].some(t => t && tileKind(t) === 'picture');
+  [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].some(t => t && isHidden(t) && !isKnown(c, t));
 const sideText = (r?: SideResult) => r?.text ?? '';
 const SIGN = { '=': ['=', 'is not'], '<': ['&lt;', 'is not less than'], '>': ['&gt;', 'is not more than'] } as const;
 /** What is wrong with an equation whose spaces are all in use. */
@@ -128,7 +148,8 @@ function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div c
   const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!), secret = isSecret(c, id);
   const halves = eq.sides.map((w, i) => `${i ? `<span class="fix sign">${SIGN[eq.relations[i - 1]!][0]}</span>` : ''}
 <div class="half">${wrap(w, cells(c, id, eq.cells.filter(x => x.side === w)))}${c.decimals ? (secret ? '<span class="dec">?</span>' : decimal(r.of[w])) : ''}</div>`);
-  return stacked(c.level, id) ? `<div class="stack">${halves.map(h => `<div class="row both">${h}</div>`).join('')}</div>` : `<div class="row both">${halves.join('')}</div>`;
+  const tall = eq.sides.map(w => (isTall(eq, w) ? 'tall' : ''));
+  return stacked(c.level, id) ? `<div class="stack">${halves.map((h, i) => `<div class="row both ${tall[i]}">${h}</div>`).join('')}</div>` : `<div class="row both ${tall.find(Boolean) ?? ''}">${halves.join('')}</div>`;
 }
 /** The line under an equation. The decimal values take its place when they are switched on. */
 const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
@@ -143,7 +164,7 @@ function chest(c: Ctx, b: Chest): string {
 function vault(c: Ctx, id: string): string {
   const r = result(c.level, c.s, id), free = c.s.freeSide[id];
   const wrap = (w: Side, html: string) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${html}</div>`;
-  const text = r.solved ? 'Equal: take from either side' : note(c, id) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
+  const text = r.solved ? 'Equal: take from either side' : isSecret(c, id) ? 'Make both sides equal' : note(c, id) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
   return `<div class="vault" data-id="${id}">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
 }
 
@@ -194,7 +215,7 @@ function door(c: Ctx, d: Door): string {
   const unknown = !!c.s.opened[d.id]?.every(t => !t);
   const wrong = note(c, d.id);
   return `${way}<div class="plaque ${open ? 'open' : ''} ${d.stays ? 'stays' : ''}" data-id="${d.id}" style="left:${p.x}px;top:${p.y}px;width:${doorSize(d, slotSize(c.level.rooms), !p.vertical)[0]}px">${arrows.map(k => `<span class="arrow ${k}"></span>`).join('')}
-${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.eq.includes(':') ? 'Riddle' : d.stays ? 'Solve once' : 'Closed'))}</div>`;
+${unknown ? '' : sidesHtml(c, d.id)}${noteHtml(unknown ? { ...c, decimals: false } : c, open ? (d.stays ? 'Open for good' : 'Open') : wrong || (d.eq.split(' ').some(t => tileKind(t) === 'picture') ? 'Riddle' : d.stays ? 'Solve once' : 'Closed'))}</div>`;
 }
 
 const clue = (text: string) => `<div class="row">${text.split(' ').map(w => `<span class="fix ${tileKind(w) === 'picture' ? 'art' : ''}"${tileKind(w) === 'picture' ? ` role="img" aria-label="${say(w)}"` : ''}>${face(w)}</span>`).join('')}</div>`;
@@ -224,6 +245,7 @@ function goal(c: Ctx, room: string): string {
   if (!isHub(c.level)) return button(`${STAIRS}${givesStars(c.level) ? starRow(starsNow(c.level, c.s), mostStars(c.level)) : ''}Finish`);
   if (nextFloor(c.level.id, 1)) return button(`${STEPS}Stairs up`);
   const w = worldOf(c.level.id), won = c.done.includes(c.level.id);
+  if (!w.trophy) return button(`${STAIRS}More to come`);
   return button(`${trophyHtml(w, won ? 'taken' : 'prize')}${won ? 'Trophy won' : 'Trophy'}`, won ? `${w.trophy}, won. See it again` : `${w.trophy}. Click to win it`);
 }
 
@@ -236,7 +258,7 @@ export function porchSpot(level: Level): { x: number; y: number; w: number; h: n
 function porch(level: Level): string {
   const p = porchSpot(level);
   if (!p) return '';
-  if (isHub(level)) return `<button type="button" class="porch" data-down aria-label="Stairs down to floor ${worldOf(level.id).floors.indexOf(floorOf(level.id))}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">${STEPS_DOWN}Down</button>`;
+  if (isHub(level)) return `<button type="button" class="porch" data-down aria-label="Stairs down to ${floorName(nextFloor(level.id, -1)!)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">${STEPS_DOWN}Down</button>`;
   return `<button type="button" class="porch" data-leave aria-label="Leave, back to the house" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px">
 <svg viewBox="0 0 60 64" aria-hidden="true"><path d="M2 64V30a28 28 0 0 1 56 0v34z" fill="#fffdf6"/><path d="M9 64V31a21 21 0 0 1 42 0v33z" fill="#43163f"/><path d="M17 38L30 26l13 12v17H17z" fill="#ffc933"/><path d="M12 40l18-17 18 17" fill="none" stroke="#fffdf6" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="43" width="8" height="12" fill="#43163f"/></svg>Leave</button>`;
 }
@@ -246,7 +268,7 @@ export function mapHtml(c: Ctx): string {
   return porch(c.level) + c.level.rooms.map(r => room(c, r, near)).join('') + c.level.doors.map(d => door(c, d)).join('');
 }
 
-const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, picture: 1.5, function: 1.7, operator: 2 })[tileKind(t)] * 1e6 + (Number(t) || t.charCodeAt(0));
+const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, letter: 1.4, picture: 1.5, function: 1.7, operator: 2 })[tileKind(t)] * 1e6 + (tileKind(t) === 'number' ? tileValue(t).num : t.charCodeAt(0));
 export function trayHtml(s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
   if (!kinds.length) return '<span class="unseen-text">You have no tiles.</span>';

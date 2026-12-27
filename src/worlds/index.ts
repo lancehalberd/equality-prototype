@@ -14,6 +14,8 @@ export const worldOf = (id: string): World => byId.get(id)!.world;
 export const floorOf = (id: string): Floor => byId.get(id)!.floor;
 export const levelsOf = (w: World): Level[] => w.floors.flatMap(f => f.levels);
 export const isHub = (l: Level) => floorOf(l.id).hub.id === l.id;
+/** Floors count from 1. */
+export const floorName = (f: Floor) => (f.trial ? 'the trials' : `floor ${worldOf(f.hub.id).floors.indexOf(f) + 1}`);
 /** The floor above or below the one a level or hub is on, if there is one. */
 export const nextFloor = (id: string, by: 1 | -1): Floor | undefined => { const { floors } = worldOf(id); return floors[floors.indexOf(floorOf(id)) + by]; };
 

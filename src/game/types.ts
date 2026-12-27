@@ -33,7 +33,7 @@ export interface Room {
   lamps?: { id: string; eq: EquationText }[];
   /** Boxes that open for a number of stars (used by the hub). The stars are spent for good. */
   starChests?: StarChest[];
-  /** Solved equations on the wall, which show what the pictures in this room stand for. */
+  /** Solved equations on the wall, which show what the pictures or letters in this room stand for. */
   clues?: EquationText[];
   /** Entrances to other levels (used by the hub). */
   portals?: string[];
@@ -109,6 +109,8 @@ export interface Level {
 export interface Floor {
   hub: Level;
   levels: Level[];
+  /** Ideas being tried out. Open from the start, and called "Trials" in place of a number. */
+  trial?: boolean;
 }
 
 /** One or more floors. Finishing a floor's hub opens the stairs to the next, for good. */
@@ -116,7 +118,7 @@ export interface World {
   id: string;
   name: string;
   about: string;
-  /** What finishing the world wins. Its picture is in src/ui/trophies.ts. */
-  trophy: string;
+  /** What finishing the world wins. Its picture is in src/ui/trophies.ts. A world that isn't finished being built has none. */
+  trophy?: string;
   floors: Floor[];
 }

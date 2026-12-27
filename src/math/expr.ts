@@ -9,9 +9,10 @@ import { frac } from './frac.ts';
  * its exact value, such as "#2*3^1/2" for 2√3. Each is one tile: "−2" squared is 4.
  * Functions of x are tiles too: "x", "sinx", "cosx" and "lnx", or "#3*x^2" for 3x².
  * A picture is "name:value", such as "dog:4" or "pie3of8:3/8". The player never sees the value.
+ * A letter is written the same way, such as "x:4" or "y:−3". Its value is for the player to work out.
  */
 export type Tile = string;
-export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture' | 'function';
+export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture' | 'letter' | 'function';
 
 /** A star, carried like a tile but never part of an equation. */
 export const STAR = '★';
@@ -30,8 +31,11 @@ export const MISSING = '?';
 export function tileKind(t: Tile): TileKind {
   if (t in FUNCTIONS || (t[0] === '#' && /\*(x|sin|cos|ln|exp)\^/.test(t))) return 'function';
   if (FRAMES.includes(t)) return 'operator';
-  return t === STAR ? 'star' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
+  return t === STAR ? 'star' : /^[a-z]:/.test(t) ? 'letter' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
 }
+
+/** Pictures and letters: tiles that stand for a number without saying which. */
+export const isHidden = (t: Tile) => tileKind(t) === 'picture' || tileKind(t) === 'letter';
 
 export function tileValue(t: Tile): Value {
   if (t === 'π' || t === 'e') return constant(t);
@@ -41,8 +45,8 @@ export function tileValue(t: Tile): Value {
   const [, minus, over, under] = /^(−?)(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
   if (over) return rational(frac(BigInt(over) * (minus ? -1n : 1n), BigInt(under ?? 1)));
   if (/^√\d+$/.test(t)) return sqrt(integer(BigInt(t.slice(1))));
-  const [, top, bottom] = /:(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
-  if (top) return bottom ? div(integer(BigInt(top)), integer(BigInt(bottom))) : integer(BigInt(top));
+  const hidden = /:(.+)$/.exec(t)?.[1];
+  if (hidden) return tileValue(hidden);
   throw new MathError(`Unknown tile ${t}`);
 }
 

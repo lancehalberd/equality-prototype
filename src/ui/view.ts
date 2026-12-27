@@ -118,20 +118,29 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
 
 /** A chest that asks for a letter's value and holds the letter proves the player knows it, so there is nothing left to keep quiet about. */
 const isKnown = (c: Ctx, letter: Tile) => c.level.rooms.some(r => r.chests?.some(b => b.id in c.s.opened && b.tiles.includes(letter)));
-/** Pictures, riddles and letters still to be worked out give nothing away: no values, and no word on what is wrong. */
-const isSecret = (c: Ctx, id: string) =>
+/** Pictures, riddles and letters still to be worked out have no values shown. */
+const isSecret = (c: Ctx, id: string) => usesPictures(c, id) || tokens(c, id).some(t => isHidden(t) && !isKnown(c, t));
+/** Everything in an equation, carved or placed. */
+const tokens = (c: Ctx, id: string): Tile[] => [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].filter(t => t !== null);
+/** Riddles don't even say that an answer is wrong. */
+const usesPictures = (c: Ctx, id: string) =>
   c.level.rooms.some(r => r.chests?.some(b => b.id === id && b.riddle)) ||
-  [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].some(t => t && isHidden(t) && !isKnown(c, t));
+  tokens(c, id).some(t => tileKind(t) === 'picture');
+/** Working out a side that has a variable in it is the puzzle, so what it comes to is never said. */
+const usesVariables = (c: Ctx, id: string) => tokens(c, id).some(t => tileKind(t) === 'letter' || tileKind(t) === 'function');
 const sideText = (r?: SideResult) => r?.text ?? '';
 const SIGN = { '=': ['=', 'is not'], '<': ['&lt;', 'is not less than'], '>': ['&gt;', 'is not more than'] } as const;
 /** What is wrong with an equation whose spaces are all in use. */
 function note(c: Ctx, id: string): string {
-  if (isSecret(c, id)) return '';
+  if (usesPictures(c, id)) return '';
   const { eq } = equationOf(c.level, id), r = result(c.level, c.s, id);
   const all = eq.sides.map(w => r.of[w]!);
   if (r.solved || all.some(x => !x.full)) return '';
   const i = r.wrong!, a = all[i]!, b = all[i + 1]!;
-  return a.error ?? b.error ?? `${sideText(a)} ${SIGN[eq.relations[i]!][1]} ${sideText(b)}`;
+  const vague = eq.relations[i] === '=' ? 'The two sides are not equal' : 'This isn’t true yet';
+  // Even "that has no real value" would say something about a letter still to be worked out.
+  if (isSecret(c, id)) return vague;
+  return a.error ?? b.error ?? (usesVariables(c, id) ? vague : `${sideText(a)} ${SIGN[eq.relations[i]!][1]} ${sideText(b)}`);
 }
 
 /** Whether an equation is drawn in rows: on doors between rooms side by side, and where a room is too narrow for it. */
@@ -165,7 +174,7 @@ function chest(c: Ctx, b: Chest): string {
 function vault(c: Ctx, id: string): string {
   const r = result(c.level, c.s, id), free = c.s.freeSide[id];
   const wrap = (w: Side, html: string) => `<div class="side ${free && free !== w ? 'locked' : ''}">${free && free !== w ? PADLOCK : ''}${html}</div>`;
-  const text = r.solved ? 'Equal: take from either side' : isSecret(c, id) ? 'Make both sides equal' : note(c, id) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
+  const text = r.solved ? 'Equal: take from either side' : isSecret(c, id) || usesVariables(c, id) ? note(c, id) || 'Make both sides equal' : note(c, id) || `Make the ${free === 'L' ? 'left' : 'right'} side equal ${sideText(r.of[free === 'L' ? 'R' : 'L'])} to unlock the other`;
   return `<div class="vault" data-id="${id}">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
 }
 

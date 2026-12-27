@@ -18,7 +18,7 @@ Needs Node 22.18 or newer.
 ## Where things are
 
 - `src/worlds/`: the worlds, each made of floors, and each floor a hub and its levels. Start here to make a level.
-  `tower.ts` is the main game.
+  `tower.ts` is the main game, and `secondary.ts` a harder tower whose first floor is built.
 - `src/game/layout.ts`: turns rooms on a grid into sizes and positions.
 - `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
 - `scripts/templates.ts`: outlines the puzzle finder fills in.
@@ -81,6 +81,13 @@ in a room a box that depends only on the level, and spaces are all one size, so 
 and emptying things changes nothing around them. Equations stack in rows (`_ _ _` over `= 10`) on
 doors between rooms side by side, and wherever a room is too narrow for one line.
 
+A letter is written like a picture, `x:4` or `y:−3`, and is worth the same everywhere in its level. The `clues` give
+enough to work it out. Its value stays secret until the player opens a chest that asks for it and holds it:
+`{ id: 'c1', eq: 'x:4 = _ _ _', tiles: ['x:4'] }`. Clues about letters don't make a level a riddle, so it has hints and can be
+required. Letters don't go in a forge.
+
+A negative number such as `−3` is one tile, so `−3 ^ 2` is 9. Use the real minus sign, −, not a hyphen.
+
 `narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
 
 Use `stays: true` for any door whose tiles nothing else wants. Making the player take them
@@ -108,8 +115,11 @@ floor get a floor switcher, and stairs down in place of the way out of the start
 The `goal` room of the last hub holds the world's `trophy`. Reaching it opens the congratulations page, and the trophy then
 shows beside the world in the Worlds list. A new world needs a picture in `src/ui/trophies/`, listed in `src/ui/trophies.ts`.
 
-Primary Tower keeps to these rules, and tests check them: each floor adds operators to the one below, has
-one riddle level, and can be finished without that riddle and any other level (any other two above floor 1).
+A floor with `trial: true` holds ideas being tried out. It is always open, is called "Trials", and is free of the rules below.
+Leave out a world's `trophy` until its last floor is built, and the last room says there is more to come.
+
+The towers keep to these rules, and tests check them: each floor adds operators to the one below, has
+one riddle level, and can be finished without that riddle and any other two levels (any other one on Primary Tower's floor 1).
 The riddle has a room to itself off the first room, marked `bonus: true` for a look of its own, behind a door with more
 spaces than any other or one that opens at a number of stars: `eq: '', stars: 8, stays: true`. That counts every star won
 on the floor, spent or not, and uses none up. A level has at most one chest with a star in it. Use other chests freely, and before adding a room that

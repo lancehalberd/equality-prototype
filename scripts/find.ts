@@ -29,7 +29,7 @@ function sample(cells: (Tile | null)[], pool: Tile[]): { value: number; whole: b
     const left = pool.filter(t => t !== STAR), row: Tile[] = [];
     let wants = true, depth = 0, bad = false;
     for (const c of cells) {
-      const fits = (t: Tile) => (wants ? t === '(' || tileKind(t) !== 'operator' : t === ')' ? depth > 0 : t !== '(' && tileKind(t) === 'operator');
+      const fits = (t: Tile) => (wants ? t === '(' || t === '√' || tileKind(t) !== 'operator' : t === ')' ? depth > 0 : t !== '(' && t !== '√' && tileKind(t) === 'operator');
       const from = c ? [c] : left.filter(fits);
       if (!from.length || (c && !fits(c))) { bad = true; break; }
       const t = pick(from);
@@ -40,7 +40,7 @@ function sample(cells: (Tile | null)[], pool: Tile[]): { value: number; whole: b
     if (bad || wants || depth) continue;
     try {
       const v = evaluate(row), r = asRational(v);
-      if (r && v.num > 0 && v.num <= template!.most) return { value: v.num, whole: r.d === 1n };
+      if (r && v.num !== 0 && v.num >= (template!.least ?? 0) && v.num <= template!.most) return { value: v.num, whole: r.d === 1n };
     } catch (e) { if (!(e instanceof MathError)) throw e; }
   }
   return null;
@@ -49,7 +49,7 @@ const sideOf = (text: string) => text.trim().split(/\s+/).map(w => (w === '_' ? 
 
 function build(t: Template): Level | null {
   const small = () => String(1 + rnd(t.numbers)), op = () => pick(t.operators);
-  const tiles = (xs: Tile[] = []) => xs.map(x => (x === '#' ? small() : x === '?' ? op() : x));
+  const tiles = (xs: Tile[] = []) => xs.map(x => (x === '#' ? small() : x === '~' ? `−${small()}` : x === '%' ? pick(['4', '9', '16', '25', '36']) : x === '?' ? op() : x));
   const l: Level = structuredClone({ ...t.level, intro: '', hint: '', title: '', id: name });
   const pool: Tile[] = [];
   for (const r of l.rooms) {
@@ -78,7 +78,7 @@ function build(t: Template): Level | null {
     let goal = null;
     for (let i = 0; i < 30 && !goal; i++) { const g = sample(sideOf(side), pool); if (g && g.whole !== pinch) goal = g; }
     if (!goal) return null;
-    e.eq = pinch ? `${Math.floor(goal.value)} <${side}< ${Math.ceil(goal.value)}` : `${side.trim()} = ${goal.value}`;
+    e.eq = pinch ? `${Math.floor(goal.value)} <${side}< ${Math.ceil(goal.value)}` : `${side.trim()} = ${goal.value}`.replace('-', '−');
     parseEquation(e.eq);
   }
   return l;
@@ -91,7 +91,7 @@ const describe = (l: Level) => [
 /** Levels with extra stars: getting out should be easy, and leaving with every star should take a different plan. */
 function judgeStars(l: Level) {
   // One tile on its own should never be the answer: that gives the star away.
-  const held = l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.chests ?? []).flatMap(c => c.tiles), ...(r.vaults ?? []).flatMap(v => v.eq.match(/\[\d+\]/g) ?? []).map(x => x.slice(1, -1))]);
+  const held = l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.chests ?? []).flatMap(c => c.tiles), ...(r.vaults ?? []).flatMap(v => v.eq.match(/\[−?\d+\]/g) ?? []).map(x => x.slice(1, -1))]);
   if ([...l.doors, ...l.rooms.flatMap(r => [...(r.lamps ?? []), ...(r.chests ?? [])])].some(e => held.includes(e.eq.split(' = ')[1] ?? ''))) return;
   const most = mostStars(l), limit = template!.limit ?? 3000, all = solve(l, limit, most);
   if (!all.steps || all.steps.length > (template!.longest ?? Infinity)) return;

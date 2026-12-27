@@ -156,7 +156,10 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
 test('everything carved on a wall is true', () => {
   for (const l of all) for (const r of l.rooms) for (const text of r.clues ?? []) assert.ok(check(parseEquation(text), []).solved, `${l.id}: ${text}`);
 });
-const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!.floors[0]!, TOWER = WORLDS.find(w => w.id === 'tower')!, STARRY = [STAR_WORLD, ...TOWER.floors];
+const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!.floors[0]!, TOWER = WORLDS.find(w => w.id === 'tower')!;
+/** Floors that keep to the rules for towers. Trials don't have to: they are for trying things out. */
+const TOWER_FLOORS = WORLDS.filter(w => ['tower', 'secondary'].includes(w.id)).flatMap(w => w.floors.map((f, i) => ({ f, name: `${w.id} floor ${i + 1}`, gentle: w.id === 'tower' && !i }))).filter(x => !x.f.trial);
+const STARRY = [STAR_WORLD, ...WORLDS.filter(w => ['tower', 'secondary'].includes(w.id)).flatMap(w => w.floors)];
 test('every star can be taken out of a level at once, and each extra one is extra work', () => {
   for (const l of STARRY.flatMap(f => f.levels)) {
     const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
@@ -188,14 +191,14 @@ const hubWithStars = ({ hub }: Floor, without: string[]): Level => ({
   ...hub,
   rooms: hub.rooms.map(r => ({ ...r, tiles: [...(r.tiles ?? []), ...(r.portals ?? []).filter(p => !without.includes(p)).flatMap(p => Array<string>(mostStars(levelById(p))).fill('★'))] })),
 });
-TOWER.floors.forEach((f, i) => test(`floor ${i + 1} can be finished without its riddle and any ${i ? 'two levels' : 'one level'}, but not without stars`, () => {
+for (const { f, name, gentle } of TOWER_FLOORS) test(`${name} can be finished without its riddle and any ${gentle ? 'one level' : 'two levels'}, but not without stars`, () => {
   const riddles = f.levels.filter(hasRiddles).map(l => l.id), rest = f.levels.map(l => l.id).filter(id => !riddles.includes(id));
   assert.equal(riddles.length, 1);
-  for (const a of rest) for (const b of i ? rest : [a]) assert.ok(solve(hubWithStars(f, [...riddles, a, b])).steps, `stuck without ${a} and ${b}`);
+  for (const a of rest) for (const b of gentle ? [a] : rest.slice(rest.indexOf(a))) assert.ok(solve(hubWithStars(f, [...riddles, a, b])).steps, `stuck without ${a} and ${b}`);
   assert.equal(solve(hubWithStars(f, f.levels.map(l => l.id))).steps, null);
-}));
-test('each riddle in the tower has a bonus room to itself, behind the longest equation or a door for stars', () => {
-  for (const f of TOWER.floors) {
+});
+test('each riddle in a tower has a bonus room to itself, behind the longest equation or a door for stars', () => {
+  for (const { f } of TOWER_FLOORS) {
     const room = f.hub.rooms.find(r => r.bonus)!, door = f.hub.doors.find(d => d.b === room.id)!, riddles = f.levels.filter(hasRiddles).map(l => l.id);
     assert.deepEqual(room.portals, riddles);
     assert.ok(door.a === f.hub.start && door.stays);
@@ -213,8 +216,8 @@ test('a door for stars counts the ones already spent, and uses none up', () => {
   assert.ok(walk(l, t, 'riddle').ok);
   assert.equal(has(t).split('★').length - 1, 6);
 });
-test('riddles in the tower have several ways out, but only one that leaves both lamps lit, using every tile', () => {
-  for (const l of TOWER.floors.flatMap(f => f.levels).filter(hasRiddles)) {
+test('riddles in towers have several ways out, but only one that leaves both lamps lit, using every tile', () => {
+  for (const l of TOWER_FLOORS.flatMap(x => x.f.levels).filter(hasRiddles)) {
     const ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;
     assert.ok(ends[0]! >= 3 && ends[2] === 1, `${l.id}: ${ends}`);
     assert.equal(s.flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length, l.id);
@@ -227,6 +230,26 @@ test('the tower adds operators floor by floor, with at most one star chest in a 
     if (i < 2) assert.ok(!/[÷<>]/.test(text) && !f.levels.some(l => l.rooms.some(r => r.forges)));
     for (const l of f.levels) assert.ok(l.rooms.flatMap(r => r.chests ?? []).filter(c => c.tiles.includes('★')).length <= 1, l.id);
   });
+});
+test('a letter hides its value, can be negative, and is won by showing what it is worth', () => {
+  assert.equal(evaluate(['x:−3', '^', '2']).num, 9);
+  assert.equal(evaluate(['5', '−', 'x:−3']).num, 8);
+  const l = level('at-two');
+  assert.ok(!hasRiddles(l));
+  let s = fill(l, newState(l), 'c1', ['2', '−', '3']);
+  assert.ok(!('c1' in s.opened));
+  s = ok(place(l, s, '5', 'c1', 2));
+  assert.ok('c1' in s.opened && s.inventory.includes('x:−3'));
+  assert.equal(place(level('s-forge'), newState(level('s-forge'), ['x:4']), 'x:4', 'f1', 0).ok, false);
+});
+test('a letter is worth the same all over its level', () => {
+  for (const l of all) {
+    const worth = new Map<string, string>();
+    for (const [, letter, value] of JSON.stringify([l.rooms, l.doors]).matchAll(/(?<![a-z\d])([a-z]):([−\d]+)/g)) {
+      assert.equal(worth.get(letter!) ?? value, value, l.id);
+      worth.set(letter!, value!);
+    }
+  }
 });
 test('a lamp counts only while its equation is true, and stars never go in equations', () => {
   const l = level('s-lamp');

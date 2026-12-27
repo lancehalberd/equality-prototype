@@ -1,6 +1,7 @@
 /**
  * Level outlines for the puzzle finder.
  *   #   a random number tile      ?   a random operator tile
+ *   ~   a random negative number     %   a random square number
  *   @   a target the finder picks so that some of the tiles can make it
  * In a pinch, write "@ < _ _ _ < @" and the finder picks the whole numbers either side.
  */
@@ -10,6 +11,8 @@ import type { Level, Room } from '../src/game/types.ts';
 export interface Template {
   /** Largest loose number, largest number held in a vault, and largest target. */
   numbers: number; held: number; most: number;
+  /** The smallest target. Above 0 unless this says otherwise. */
+  least?: number;
   operators: Tile[];
   /** How many positions to explore before giving up on a candidate. */
   limit?: number;
@@ -65,6 +68,12 @@ export const TEMPLATES: Record<string, Template> = {
   // Floor 3: a forge that feeds a lamp and a star chest, and a finale with a pinch.
   forgelamp: { ...base, limit: 5000, operators: ['+', '−', '×'], most: 60, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '#', '+', '×', '?'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], chests: [{ id: 'c1', eq: '_ _ _ = @', tiles: ['★'] }], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
   pinchfinale: { ...base, limit: 5000, level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '÷', '?'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], lamps: [{ id: 'l1', eq: '@ < _ _ _ < @' }] }), room('b', { tiles: ['#', '#', '?'], lamps: [{ id: 'l2', eq: '_ _ _ = @' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = @', tiles: ['★'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  // Secondary Tower, floor 1: powers, negative numbers and roots.
+  powers: { ...base, numbers: 6, most: 70, operators: ['^', '+', '−'], level: { start: 'a', rooms: [room('a', { tiles: ['#', '#', '#', '#', '^', '?'], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  below: { ...base, numbers: 6, least: -30, most: 40, operators: ['^', '+', '−', '×'], level: { start: 'a', rooms: [room('a', { tiles: ['~', '#', '#', '~', '^', '?'], chests: [{ id: 'c1', eq: '_ _ _ = @', tiles: ['#', '?'] }], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  roots: { ...base, most: 60, operators: ['+', '−', '×'], limit: 5000, level: { start: 'a', rooms: [room('a', { tiles: ['√', '%', '%', '#', '?', '^'], vaults: [{ id: 'v1', eq: '[#] [^] [2] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ _ = @' }] }), end], doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  powershut: { ...base, numbers: 7, least: -30, most: 70, operators: ['+', '−', '×', '^'], limit: 6000, level: { start: 'a', rooms: [room('a', { tiles: ['~', '2', '#', '^', '?'] }), room('b', { tiles: ['#', '?', '√'], lamps: [{ id: 'l1', eq: '_ _ _ = @' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = @', tiles: ['★'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
+  powerfinale: { ...base, least: -30, most: 90, operators: ['+', '−', '×'], limit: 6000, level: { start: 'a', rooms: [room('a', { tiles: ['~', '2', '#', '^', '?'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = @' }] }), room('b', { tiles: ['%', '√', '?'], lamps: [{ id: 'l2', eq: '_ _ _ _ = @' }], chests: [{ id: 'c1', eq: '_ _ _ _ _ = @', tiles: ['★'] }] }), end], doors: [{ id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = @' }, { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = @' }] } },
   // A hub. Loose tiles stand for what the levels in that room win.
   hub: { ...base, held: 16, most: 90, limit: 6000, idle: 1, level: { start: 'atrium', rooms: [
     room('atrium', { tiles: ['#', '#', '+', '#'] }), room('library', { tiles: ['−', '#', '×'], vaults: [{ id: 'v1', eq: '[#] [?] [#] = _ _ _' }] }),

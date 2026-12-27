@@ -158,7 +158,7 @@ cursor:pointer}
 .limits{display:grid;gap:5px;justify-items:center}
 .det{display:inline-grid;grid-template-columns:auto auto;gap:5px;padding:0 6px;border:solid var(--pale);border-width:0 2.500px;justify-items:center;align-items:center}
 .limits,.det{grid-auto-rows:var(--slot);align-items:center}
-.tall .half .row{min-height:calc(var(--slot)*2 + 5px)}.both.tall>.fix{line-height:calc(var(--slot)*2 + 5px)}:is(.vault,.forge) .both.tall>.fix{line-height:calc(var(--slot)*2 + 15px)}
+.tall .half .row{min-height:calc(var(--slot)*2 + 5px)}.tall .half .side{min-height:calc(var(--slot)*2 + 15px)}.fix.kept.function.len5{font-size:15px}.both.tall>.fix{line-height:calc(var(--slot)*2 + 5px)}:is(.vault,.forge) .both.tall>.fix{line-height:calc(var(--slot)*2 + 15px)}
 
 /* chests */
 .chest{position:relative;border-radius:16px 16px 8px 8px;background:#7a3b1d;box-shadow:0 0 0 4px var(--saffron),0 7px 0 4px var(--shade);color:#fff;white-space:nowrap;cursor:default;min-width:150px}

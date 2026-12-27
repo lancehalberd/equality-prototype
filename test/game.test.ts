@@ -282,7 +282,7 @@ test('a forge can make any value, exactly', () => {
     assert.ok(!/\s/.test(t) && equal(tileValue(t), v) && tileFor(tileValue(t)) === t, `${text}: ${t}`);
   }
 });
-test('no level needs a forge to make anything but a whole number', () => {
+test('no level needs a forge to make anything but a whole number or a simple function', () => {
   for (const l of all.filter(x => x.rooms.some(r => r.forges))) for (let n = 1; n <= mostStars(l); n++)
     assert.equal(solve(l, 200_000, n, true).steps?.length, solve(l, 200_000, n).steps!.length, l.id);
 });

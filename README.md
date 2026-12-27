@@ -19,6 +19,7 @@ Needs Node 22.18 or newer.
 
 - `src/worlds/`: the worlds, each made of floors, and each floor a hub and its levels. Start here to make a level.
   `tower.ts` is the main game, and `secondary.ts` a harder tower whose first floor is built.
+  `calculus.ts` is one for players who know some calculus, also one floor so far.
 - `src/game/layout.ts`: turns rooms on a grid into sizes and positions.
 - `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
 - `scripts/templates.ts`: outlines the puzzle finder fills in.
@@ -105,6 +106,21 @@ set `entrance: 'right'` on the level.
 
 Run `npm run solve` after a change. It lists the shortest route, which is a quick
 way to spot shortcuts you did not intend.
+
+## Functions of x
+
+`x`, `sinx`, `cosx` and `lnx` are tiles that depend on x, and an equation with them has to hold for every x. Anything else is
+written as its exact value, so `#3*x^2` is a carved 3x² and `#4*x^1;-1*x^2` is 4x − x². e can be raised to an x. Sums of
+products of powers of these are exact; something like 1 ÷ (1 + x) is refused.
+
+Carved frames work on what's inside them:
+
+    d/dx( _ _ _ ) = #2*x^1         a derivative
+    ∫ _ _ _ _ _ dx = 9             an integral. The first two are the lower and upper limits
+    det( _ _ _ _ ) = 6             a 2 by 2 determinant, row by row
+
+Limits and entries take one number each and can't be left blank. A forge can have a frame on its left, and then a
+single tile is enough to work on.
 
 ## Floors
 

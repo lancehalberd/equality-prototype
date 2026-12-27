@@ -30,7 +30,7 @@ const FIRST: LevelPlan[] = [
     hint: 'The door needs the 2, so the lamp has to do without it. The door’s last number can be anything the lamp doesn’t want.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['x', '2', '3', '4', '7', '9', '^', '+'], chests: [{ id: 'c1', eq: 'd/dx( _ _ _ ) = 1', tiles: ['−'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 5' }] },
+      { id: 'a', cell: [0, 0], tiles: ['x', '2', '3', '4', '7', '9', '^', '+'], chests: [{ id: 'c1', eq: 'd/dx( _ + _ ) = 1', tiles: ['−'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 5' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ + _ ) = ${TWO_X}` }],

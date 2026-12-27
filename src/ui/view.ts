@@ -100,7 +100,7 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
     if (used) {
       const u = used[x.slot];
       if (!u) return '<span class="fix kept"></span>';
-      return `<span class="fix kept ${fit(u)} ${tileKind(u) === 'picture' ? 'art' : ''}">${u[0] === '−' && u.length > 1 ? `(${face(u)})` : face(u)}</span>`;
+      return `<span class="fix kept ${fit(u)} ${tileKind(u) === 'picture' ? 'art' : tileKind(u) === 'function' ? 'function' : ''}">${u[0] === '−' && u.length > 1 ? `(${face(u)})` : face(u)}</span>`;
     }
     const t = c.s.slots[id]![x.slot], data = `data-eq="${id}" data-slot="${x.slot}"`;
     if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);

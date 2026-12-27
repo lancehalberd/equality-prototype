@@ -85,7 +85,7 @@ doors between rooms side by side, and wherever a room is too narrow for one line
 A letter is written like a picture, `x:4` or `y:−3`, and is worth the same everywhere in its level. The `clues` give
 enough to work it out. Its value stays secret until the player opens a chest that asks for it and holds it:
 `{ id: 'c1', eq: 'x:4 = _ _ _', tiles: ['x:4'] }`. Clues about letters don't make a level a riddle, so it has hints and can be
-required. Letters don't go in a forge.
+required. Letters don't go in a forge. Levels with a letter or a function of x in them don't offer decimals (`hasVariables` in `stars.ts`).
 
 A negative number such as `−3` is one tile, so `−3 ^ 2` is 9. Use the real minus sign, −, not a hyphen.
 

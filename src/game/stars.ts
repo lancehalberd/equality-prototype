@@ -8,6 +8,11 @@ import { lampsOf, result, type State } from './rules.ts';
 
 /** Levels about reading pictures from the examples on the wall. They offer no hints. Clues about letters are ordinary algebra. */
 export const hasRiddles = (l: Level) => l.rooms.some(r => r.clues?.some(c => c.split(' ').some(t => tileKind(t) === 'picture')));
+/** Levels with a variable in them: a letter to work out, or a function of x. Showing values as you go would give the answer away, so they have no decimals. */
+export const hasVariables = (l: Level) =>
+  [...l.doors.map(d => d.eq), ...l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.clues ?? []), ...(r.starChests ?? []).flatMap(c => c.tiles),
+    ...[...(r.vaults ?? []), ...(r.lamps ?? []), ...(r.forges ?? [])].map(e => e.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])]
+    .some(text => text.split(' ').some(t => ['letter', 'function'].includes(tileKind(t.replace(/^\[(.*)\]$/, '$1')))));
 export const givesStars = (l: Level) => !l.reward;
 export const isLit = (l: Level, s: State, lamp: string) => result(l, s, lamp).solved;
 /** What the player would leave with right now. */

@@ -4,7 +4,7 @@ import { format } from '../math/value.ts';
 import type { Floor, Level, World } from '../game/types.ts';
 import { trophyHtml } from './trophies.ts';
 import { exists, floorName, floorOf, isHub, levelById, levelsOf, nextFloor, WORLDS, worldOf } from '../worlds/index.ts';
-import { givesStars, hasRiddles, isLit, mostStars, starsNow } from '../game/stars.ts';
+import { givesStars, hasRiddles, hasVariables, isLit, mostStars, starsNow } from '../game/stars.ts';
 import { isDone, lampsOf, lockedReason, isOpen, newState, openStarChest, owed, isOutput, place, result, settle, settles, shift, starsWon, take, walk, equationOf, type Outcome, type State } from '../game/rules.ts';
 import { route, standingRooms, whereToStand } from '../game/access.ts';
 import { doorSpot, mapHtml, PLAYER, porchSpot, previewHtml, say, starRow, tileHtml, trayHtml, type Selection } from './view.ts';
@@ -85,7 +85,7 @@ function draw(note = '', tell = false) {
   // Redrawing replaces every button, so put keyboard focus back on the same one.
   const f = document.activeElement as HTMLElement | null, d = f?.dataset ?? {};
   const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d ? `#tray [data-tile="${d.tile}"]` : null;
-  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, stars: save.stars ?? {}, decimals: !!save.decimals });
+  map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, stars: save.stars ?? {}, decimals: !!save.decimals && !hasVariables(level) });
   $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
   tray.innerHTML = trayHtml(state, sel);
   flights.mark();
@@ -96,7 +96,7 @@ function draw(note = '', tell = false) {
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
   $('intro').textContent = level.intro;
   $('floors').innerHTML = isHub(level) ? floorsHtml() : '';
-  $('reset').hidden = isHub(level);
+  $('reset').hidden = isHub(level); $('decimals').hidden = hasVariables(level);
   document.body.dataset.world = worldOf(level.id).id; document.body.dataset.floor = String(numberOf(floorOf(level.id)));
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
@@ -372,7 +372,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>You don’t have to fill every space. A shorter answer counts.</li>
 <li>A vault lets you empty one side at a time. Make both sides equal and either side can be taken again.</li>
 <li>Numbers next to each other don’t join up: 1 and 2 never make 12.</li>
-<li>Decimals, at the top, shows what each side is worth right now.</li>
+<li>Decimals, at the top, shows what each side is worth right now. Levels with a variable, such as x, don’t have it.</li>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>x is a tile too, and so are sin x and cos x. An equation with x in it has to be true for every x.</li>
 <li>d/dx( ) takes the derivative of what’s inside. ∫ takes the area under it, from the lower limit to the upper one. The spaces for limits, and the ones in a determinant, take one number each and can’t be left blank.</li>

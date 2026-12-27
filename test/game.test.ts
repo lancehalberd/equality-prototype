@@ -7,7 +7,7 @@ import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
 import { equationIds, newState, openStarChest, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
 import { arrivals } from '../src/game/arrivals.ts';
-import { hasRiddles, mostStars, starsNow } from '../src/game/stars.ts';
+import { hasRiddles, hasVariables, mostStars, starsNow } from '../src/game/stars.ts';
 import { levelById } from '../src/worlds/index.ts';
 import { slotSize, spotsIn, upright } from '../src/game/layout.ts';
 import { evaluate, tileFor, tileValue } from '../src/math/expr.ts';
@@ -340,4 +340,9 @@ test('arrivals account for every tile gained, and say where it came from', () =>
     }
   }
   assert.ok(earned > 20, `only ${earned} tiles were earned`);
+});
+
+test('levels with a variable have no decimals, and the others keep them', () => {
+  const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
+  assert.deepEqual(ids, ['at-hub', 'at-one', 'at-two', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-area', 'c1-trip', 'c1-finale']);
 });

@@ -131,7 +131,7 @@ export function pow(a: Value, b: Value): Value {
       return e.n < 0n ? div(integer(1), r) : r;
     }
   }
-  if (isFunction(a) ? only(a)?.c.n! < 0n : a.num < 0) throw new MathError('That has no real value');
+  if (isFunction(a) ? only(a)?.c.n! < 0n : a.num < 0 && !(e && isInt(e))) throw new MathError('That has no real value');
   const t = only(a);
   // √(x²) is x only where x isn't negative.
   if (e && t?.p.some(([x, y]) => x in FUNCTIONS && x !== 'exp' && y.n % 2n === 0n && fMul(y, e).n % 2n !== 0n)) throw new MathError('That’s too tangled to work out here');

@@ -72,11 +72,11 @@ function pie(n: number, of: number): string {
   return Array.from({ length: of }, (_, i) => `<path d="M30 26L${p(i)}A22 22 0 0 1 ${p(i + 1)}z" fill="${i < n ? '#ff8f5a' : '#fff'}" stroke="${INK}" stroke-width="2.200" stroke-linejoin="round"/>`).join('');
 }
 
-/** "above3", "below2", "zero0": a thermometer that many marks above or below the thick line at zero. */
+/** "above3", "below2", "zero0": a thermometer that many marks above or below the thick line at zero. Up to 3 either way. */
 function thermometer(n: number): string {
-  const y = (v: number) => 23 - v * 5, x = 25, c = n < 0 ? '#2f8fc4' : '#cf2440';
-  const marks = Array.from({ length: 9 }, (_, i) => i - 4).map(v => line(`M${x + 7} ${y(v)}H${x + (v ? 14 : 24)}`, v ? 1.8 : 4)).join('');
-  return `<rect x="${x - 5}" y="1" width="10" height="44" rx="5" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M${x} 45V${y(n)}" stroke="${c}" stroke-width="5"/><circle cx="${x}" cy="45" r="6" fill="${c}" stroke="${INK}" stroke-width="2"/>${marks}`;
+  const y = (v: number) => 20.5 - v * 5.5, x = 21, c = n < 0 ? '#2f8fc4' : '#cf2440';
+  const marks = Array.from({ length: 7 }, (_, i) => i - 3).map(v => line(`M${x + 10} ${y(v)}H${x + (v ? 20 : 32)}`, v ? 2 : 4.5)).join('');
+  return `<rect x="${x - 6}" y="1" width="12" height="46" rx="6" fill="#fff" stroke="${INK}" stroke-width="2"/><path d="M${x} 46V${y(n)}" stroke="${c}" stroke-width="8"/><circle cx="${x}" cy="45.500" r="5.500" fill="${c}" stroke="${INK}" stroke-width="2"/>${marks}`;
 }
 
 function picture(tile: string): Picture {

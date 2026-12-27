@@ -3,10 +3,11 @@ import { CALCULUS } from './calculus.ts';
 import { DEMO } from './demo.ts';
 import { PRIMARY } from './primary.ts';
 import { STARS } from './stars.ts';
+import { SECONDARY } from './secondary.ts';
 import { TOWER } from './tower.ts';
 
 /** In the order they are offered. Level and hub ids must be unique across all worlds: saved games use them. */
-export const WORLDS: World[] = [TOWER, CALCULUS, PRIMARY, STARS, DEMO];
+export const WORLDS: World[] = [TOWER, SECONDARY, CALCULUS, PRIMARY, STARS, DEMO];
 
 const byId = new Map(WORLDS.flatMap(world => world.floors.flatMap(floor => [floor.hub, ...floor.levels].map(level => [level.id, { level, floor, world }] as const))));
 export const exists = (id: string) => byId.has(id);

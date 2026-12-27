@@ -5,7 +5,7 @@ import { analyse } from '../src/game/analyse.ts';
 import { check, parseEquation } from '../src/game/equation.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
-import { equationIds, newState, openStarChest, place, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
+import { equationIds, newState, openStarChest, place, settersOf, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
 import { arrivals } from '../src/game/arrivals.ts';
 import { hasRiddles, hasVariables, mostStars, starsNow } from '../src/game/stars.ts';
 import { levelById } from '../src/worlds/index.ts';
@@ -164,7 +164,8 @@ test('every star can be taken out of a level at once, and each extra one is extr
   for (const l of STARRY.flatMap(f => f.levels)) {
     const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
     assert.ok(steps.length >= 2 && steps.every((n, i) => i === 0 || n > steps[i - 1]!), `${l.id}: ${steps}`);
-    assert.ok(steps[0]! <= 2, `${l.id} should be easy to finish with one star`);
+    // Getting back out of an inner room, or giving a letter a value, can take one step more.
+    assert.ok(steps[0]! <= (l.rooms.length > 2 || settersOf(l).length ? 3 : 2), `${l.id} should be easy to finish with one star`);
   }
 });
 test('a door is gold when nothing else could want its tiles', () => {
@@ -324,6 +325,7 @@ test('arrivals account for every tile gained, and say where it came from', () =>
     let s = newState(level);
     for (let i = 0; i < 12000; i++) {
       const room = pick(level.rooms), eq = pick(equationIds(level)), row = s.slots[eq]!, slot = pick([...row.keys()]);
+      if (slot === undefined) continue; // a door with letters in place of every number has no spaces
       const o = pick([
         () => walk(level, s, room.id), () => take(level, s, eq, slot),
         () => (s.inventory.length ? place(level, s, pick(s.inventory), eq, slot) : walk(level, s, room.id)),
@@ -344,5 +346,6 @@ test('arrivals account for every tile gained, and say where it came from', () =>
 
 test('levels with a variable have no decimals, and the others keep them', () => {
   const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
-  assert.deepEqual(ids, ['at-hub', 'at-one', 'at-two', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-area', 'c1-trip', 'c1-finale']);
+  assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-inside',
+    'c2-hub', 'c2-waves', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
 });

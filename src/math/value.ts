@@ -265,6 +265,31 @@ export function decode(text: string): Value {
   }));
 }
 
+/**
+ * The one value of x that makes a function 0, or null when there is none, there are several, or it's in
+ * a form that can't be solved here. It can solve anything with x to a single power, such as 3x − 12 or 12 ÷ x − 4.
+ */
+export function rootOf(f: Value): Value | null {
+  if (!f.terms) return null;
+  let power: Frac | null = null, by = integer(0), rest = integer(0);
+  for (const t of f.terms.values()) {
+    const has = t.p.filter(([b]) => b in FUNCTIONS), front = fromTerms([{ c: t.c, p: t.p.filter(([b]) => !(b in FUNCTIONS)) }]);
+    if (!has.length) { rest = add(rest, front); continue; }
+    const [b, e] = has[0]!;
+    if (has.length > 1 || b !== 'x' || (power && !fEq(power, e))) return null;
+    power = e; by = add(by, front);
+  }
+  if (!power || isZero(by)) return null;
+  const k = div(neg(rest), by);
+  if (fEq(power, ONE)) return k;
+  if (fEq(power, frac(-1))) return isZero(k) ? null : div(integer(1), k);
+  if (fEq(power, HALF)) return k.num < 0 ? null : mul(k, k);
+  // An odd power has exactly one root, whatever the sign.
+  if (!isInt(power) || power.n < 0n || power.n % 2n === 0n) return null;
+  const root = pow(k.num < 0 ? neg(k) : k, rational(fDiv(ONE, power)));
+  return k.num < 0 ? neg(root) : root;
+}
+
 /* ---------- calculus ---------- */
 
 const powersOf = (t: Term) => new Map(t.p);

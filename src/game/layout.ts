@@ -3,7 +3,7 @@
  * Sizes match what style.css draws, on the generous side. Each thing in a room is drawn inside the
  * box it is given here, so that nothing moves as the player fills, opens or empties things.
  */
-import { tileKind, written, type Tile } from '../math/expr.ts';
+import { ENTRIES, tileKind, written, type Tile } from '../math/expr.ts';
 import { isTall, parseEquation } from './equation.ts';
 import type { Door, Level, Room } from './types.ts';
 
@@ -19,14 +19,14 @@ type Box = [w: number, h: number];
  * The space an equation takes, on one line or stacked. Stacked, each side has a row of its own, with
  * the sign at the start of the next: "_ _ _" over "= 10". A row with nothing to fill in is shorter.
  */
-const carved = (t: Tile) => (isPicture(t) ? 64 : t === 'd/dx(' ? 52 : t === 'dx' ? 30 : t === '∫' ? 30 : t === 'det(' ? 8 : tileKind(t) === 'function' ? Math.max(20, written(t).length * 12) : Math.max(20, t.replace(/:.*/, '').length * 14));
+const carved = (t: Tile) => (isPicture(t) ? 64 : t === 'd/dx(' ? 52 : t === 'dx' ? 30 : t === '∫' ? 30 : t === 'det(' ? 8 : t === 'disc(' ? 52 : t in ENTRIES ? 58 : tileKind(t) === 'function' ? Math.max(20, written(t).length * 12) : Math.max(20, t.replace(/:.*/, '').length * 14));
 export function equationSize(text: string, slot: number, stacked: boolean): Box {
   const eq = parseEquation(text);
   const rows = eq.sides.map((side, i): Box => {
     const cells = eq.cells.filter(c => c.side === side), tall = cells.some(c => !('fixed' in c) || isPicture(c.fixed));
     if (isTall(eq, side)) {
       // Limits stand one above the other, and so do the rows of a determinant.
-      const entries = cells.filter(c => c.entry).length, wide = (i ? 25 : 0) + cells.reduce((w, c) => w + (c.entry ? 0 : 5 + (!('fixed' in c) ? slot : carved(c.fixed))), 0) + entries / 2 * (slot + 5);
+      const entries = cells.filter(c => c.entry).length, wide = (i ? 25 : 0) + cells.reduce((w, c) => w + (c.entry ? 0 : 5 + (!('fixed' in c) ? slot : carved(c.fixed))), 0) + Math.ceil(entries / 2) * (slot + 5);
       return [wide, slot * 2 + 5];
     }
     return [(i ? 25 : 0) + cells.reduce((w, c) => w + 5 + (!('fixed' in c) ? slot : carved(c.fixed)), 0), tall ? slot : 30];
@@ -53,6 +53,7 @@ function contents(r: Contents, slot: number): [id: string, box: Box][] {
     ...(r.vaults ?? []).map((v): [string, Box] => [v.id, around(v.eq, 310, 48, 54)]),
     ...(r.lamps ?? []).map((v): [string, Box] => [v.id, around(v.eq, 170, 34, 98)]),
     ...(r.forges ?? []).map((f): [string, Box] => [f.id, around(f.eq, 0, 76, 60)]),
+    ...(r.setters ?? []).map((v): [string, Box] => [v.id, around(v.eq, 130, 34, 56)]),
     ...(r.portals ?? []).map((p): [string, Box] => [p, [118, 134]]),
     ...(r.starChests ?? []).map((c): [string, Box] => [c.id, [Math.max(120, c.stars * 26 + 34, c.tiles.length * 36 + 44), 104]]),
     ...(r.goal ? [['goal', [92, 112]] as [string, Box]] : []),

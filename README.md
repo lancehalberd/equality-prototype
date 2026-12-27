@@ -18,8 +18,8 @@ Needs Node 22.18 or newer.
 ## Where things are
 
 - `src/worlds/`: the worlds, each made of floors, and each floor a hub and its levels. Start here to make a level.
-  `tower.ts` is the main game, and `secondary.ts` a harder tower whose first floor is built.
-  `calculus.ts` is one for players who know some calculus, also one floor so far.
+  `tower.ts` is the main game, and `secondary.ts` a harder tower on roots, geometry and algebra.
+  `calculus.ts` is one for players who know some calculus.
 - `src/game/layout.ts`: turns rooms on a grid into sizes and positions.
 - `src/game/analyse.ts`: measures a puzzle: length, unused parts, spare tiles.
 - `scripts/templates.ts`: outlines the puzzle finder fills in.
@@ -87,6 +87,11 @@ enough to work it out. Its value stays secret until the player opens a chest tha
 `{ id: 'c1', eq: 'x:4 = _ _ _', tiles: ['x:4'] }`. Clues about letters don't make a level a riddle, so it has hints and can be
 required. Letters don't go in a forge. Levels with a letter or a function of x in them don't offer decimals (`hasVariables` in `stars.ts`).
 
+A letter the player sets is written `x:?`, as a tile or carved. One room has the panel that sets it:
+`setters: [{ id: 's1', eq: '_ × x:? = 12', sets: 'x' }]`. It changes every x in the level at once, so doors and lamps can open or
+shut, but a chest that was opened stays open. The letter needs exactly one value. While it has none, or could be two different
+numbers, it's red and nothing with it in is true. A setter can use another one's letter. Keep these letters out of vaults and forges.
+
 A negative number such as `−3` is one tile, so `−3 ^ 2` is 9. Use the real minus sign, −, not a hyphen.
 
 `narrow: true` (or a width) on a room stacks its contents, so that a phone can show all of it.
@@ -118,6 +123,9 @@ Carved frames work on what's inside them:
     d/dx( _ _ _ ) = #2*x^1         a derivative
     ∫ _ _ _ _ _ dx = 9             an integral. The first two are the lower and upper limits
     det( _ _ _ _ ) = 6             a 2 by 2 determinant, row by row
+    rect( _ _ ) tri( _ _ )         the area of a rectangle or right triangle, from its height and width
+    disc( _ )                      the area of a circle, from its radius
+    hyp( _ _ )                     the longest side of a right triangle, from the other two
 
 Limits and entries take one number each and can't be left blank. A forge can have a frame on its left, and then a
 single tile is enough to work on.

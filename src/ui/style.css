@@ -5,7 +5,10 @@ body[data-world=stars]{--wall:#3a3266;--deep:#272047;--line:#7d70bd;--shade:#191
 body[data-world=tower]{--wall:#23603f;--deep:#154029;--line:#5fa67e;--shade:#0c281a;--edge:#113522;--btn:#2f7a52;--btn2:#3b9566;--dim:#296d48}
 body[data-world=secondary]{--wall:#6b2f55;--deep:#481d39;--line:#bd7ba5;--shade:#2d0f23;--edge:#3b162e;--btn:#8a4170;--btn2:#a45488;--dim:#7a3863}
 body[data-world=secondary][data-floor="2"]{--wall:#4d4a3a;--deep:#333126;--line:#a39c7c;--shade:#1f1d15;--edge:#2a281e;--btn:#6a6650;--btn2:#807b61;--dim:#5b5745}
+body[data-world=secondary][data-floor="3"]{--wall:#1d5a5e;--deep:#113c40;--line:#58a3a8;--shade:#092528;--edge:#0d2f33;--btn:#29757a;--btn2:#338f95;--dim:#23656a}
 body[data-world=calculus]{--wall:#1f4f78;--deep:#123553;--line:#5f9ccb;--shade:#0a2238;--edge:#0e2c46;--btn:#2d6da3;--btn2:#3a83c0;--dim:#275d8c}
+body[data-world=calculus][data-floor="2"]{--wall:#54367d;--deep:#392356;--line:#a07fd0;--shade:#231337;--edge:#2e1b46;--btn:#6e4a9f;--btn2:#855cbd;--dim:#60408e}
+body[data-world=calculus][data-floor="3"]{--wall:#6d3b22;--deep:#4a2614;--line:#c08a68;--shade:#2d150a;--edge:#3b1d0f;--btn:#8b4f31;--btn2:#a6613e;--dim:#7b4529}
 body[data-world=tower][data-floor="2"]{--wall:#7a3a2c;--deep:#54241b;--line:#c98672;--shade:#351510;--edge:#451c14;--btn:#97503f;--btn2:#b26450;--dim:#874434}
 body[data-world=tower][data-floor="3"]{--wall:#34487a;--deep:#212f55;--line:#8195cc;--shade:#141d38;--edge:#1a2546;--btn:#4b63a2;--btn2:#5f7ac0;--dim:#3d5389}
 *{box-sizing:border-box;min-width:0}
@@ -77,7 +80,7 @@ font:700 23px/1 Literata,Georgia,serif;box-shadow:inset 0 0 0 2px #c9d2f4,inset 
 cursor:pointer}
 /* Everything in a room has a box of its own from layout.ts, and stays there whatever happens inside it. */
 .spot{position:absolute;display:grid;place-items:center}
-.spot>:is(.chest,.vault,.lamp,.forge,.starchest){width:calc(100% - 8px);min-width:0}
+.spot>:is(.chest,.vault,.lamp,.forge,.setter,.starchest){width:calc(100% - 8px);min-width:0}
 .lying{position:absolute;transform:translate(-50%,-50%);z-index:1}
 .room.here{--floor:var(--here);--floor2:var(--here2);box-shadow:0 0 0 6px var(--saffron),0 10px 0 6px var(--shade);cursor:default}
 .room.far{--floor:#7c6192;--floor2:#745989;color:#fff}
@@ -160,6 +163,19 @@ cursor:pointer}
 .limits,.det{grid-auto-rows:var(--slot);align-items:center}
 .tall .half .row{min-height:calc(var(--slot)*2 + 5px)}.tall .half .side{min-height:calc(var(--slot)*2 + 15px)}.fix.kept.function.len5{font-size:15px}.both.tall>.fix{line-height:calc(var(--slot)*2 + 5px)}:is(.vault,.forge) .both.tall>.fix{line-height:calc(var(--slot)*2 + 15px)}
 
+/* figures: the gold part is what the equation is about, and the spaces are lengths */
+.fig{display:inline-grid;grid-template:var(--slot) var(--slot)/54px var(--slot);gap:5px;align-items:center;justify-items:center}.fig svg{width:54px;height:42px;overflow:visible;stroke-linejoin:round;stroke-linecap:round}
+.fig.line{grid-template:var(--slot)/48px var(--slot)}.fig.line svg{width:44px;height:44px}
+.fig .gold{fill:var(--saffron);stroke:var(--pale);stroke-width:2.500}.fig .thin{fill:none;stroke:var(--ink);stroke-width:1.800}.fig .edge{fill:none;stroke:var(--pale);stroke-width:3}.fig .edge+.thin{stroke:var(--pale)}.fig .long{stroke:var(--saffron);stroke-width:5.500}.fig .radius{stroke:var(--ink);stroke-width:3.500}
+
+/* setters: what they make a letter worth goes for the whole level */
+.setter{border-radius:10px;padding:9px 8px 3px;background:#0f5c58;box-shadow:0 0 0 3px #63c9c0,0 5px 0 3px var(--shade);white-space:nowrap;cursor:default;color:#fff}
+.setter:not(.set){box-shadow:0 0 0 3px #ff7d8f,0 5px 0 3px var(--shade)}
+.setter .slot{background:#062e2c;box-shadow:inset 0 0 0 2px #63c9c0}.setter .slot.can{box-shadow:inset 0 0 0 3px var(--saffron)}.setter .slot.aim{box-shadow:inset 0 0 0 4px #fff}
+.setter .note{color:#d5f7f2;text-align:center}
+.tile.letter.unset{background:var(--crimson);box-shadow:inset 0 0 0 2px #ee6076,inset 0 -5px 0 #a81530,0 3px 0 #0a144a}
+.fix.unset{color:#ff8c9b}
+
 /* chests */
 .chest{position:relative;border-radius:16px 16px 8px 8px;background:#7a3b1d;box-shadow:0 0 0 4px var(--saffron),0 7px 0 4px var(--shade);color:#fff;white-space:nowrap;cursor:default;min-width:150px}
 .lid{display:flex;gap:5px;justify-content:center;align-items:center;height:44px;padding:0 14px;border-radius:16px 16px 0 0;background:#9a5128;border-bottom:4px solid var(--saffron)}
@@ -200,7 +216,7 @@ cursor:pointer}
 /* archways */
 .arch{width:118px;text-align:center;font-weight:700;font-size:14px;line-height:1.15}
 .arch svg{display:block;margin:0 auto 3px;width:92px;height:96px}
-.arch .t{min-height:32px}
+.arch .t{display:block;min-height:32px}
 .arch:hover svg{filter:brightness(1.12)}
 
 #player{position:absolute;left:0;top:0;width:46px;height:62px;margin:-54px 0 0 -23px;pointer-events:none;z-index:5}

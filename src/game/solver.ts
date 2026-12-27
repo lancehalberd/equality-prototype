@@ -3,13 +3,13 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import { isHidden, STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
+import { ENTRIES, isHidden, isSettable, STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
 import { asRational } from '../math/value.ts';
 import type { Level } from './types.ts';
-import { check, type Equation, type Side } from './equation.ts';
+import { check, parseEquation, settable, solveFor, type Equation, type Settings, type Side } from './equation.ts';
 import { starsNow } from './stars.ts';
 import { reachableRooms, standingRooms } from './access.ts';
-import { equationOf, equationIds, made, newState, openStarChest, owed, settle, settles, type State } from './rules.ts';
+import { equationOf, equationIds, made, newState, openStarChest, owed, settersOf, settings, settle, settles, type State } from './rules.ts';
 
 export interface Solution { steps: string[] | null; explored: number; finishes: string[]; /** Different final positions that take the fewest steps. */ ends: number }
 
@@ -20,8 +20,8 @@ const bag = (inv: Tile[]) => [...inv].sort().join(' ');
  * tiles once: how they are arranged makes no difference to what the player can do next.
  * Walks the row left to right and drops anything that stops reading as maths.
  */
-export const answers = (eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity) =>
-  fillings(eq, row, open, inv, most, r => (check(eq, r).solved ? '' : null));
+export const answers = (eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity, set?: Settings) =>
+  fillings(eq, row, open, inv, most, r => (check(eq, r, set).solved ? '' : null));
 /** Every way to fill some spaces that reads as maths. `sort` turns a row down with null, or says what sets it apart. */
 function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most: number, sort: (row: (Tile | null)[]) => string | null): (Tile | null)[][] {
   const out: (Tile | null)[][] = [], known = new Set<string>(), cur = [...row], left = new Map<Tile, number>();
@@ -50,7 +50,7 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
         if (tileKind(t) !== 'operator') { const more = !!cells[n + 1]?.entry, inside = !more && isIntegral(n); rec(n + 1, more || inside, depth, inside); }
         return;
       }
-      if (t === '∫' || t === 'det(' || t === 'd/dx(') { if (wantsNumber) rec(n + 1, true, depth + 1, true); return; }
+      if (t in ENTRIES || t === 'd/dx(') { if (wantsNumber) rec(n + 1, true, depth + 1, true); return; }
       if (t === 'dx') t = ')';
       if (wantsNumber) {
         if (t === '(') rec(n + 1, true, depth + 1, true);
@@ -97,10 +97,40 @@ export function solve(level: Level, limit = 200_000, stars = 0, plain = false): 
     const k = `${id}|${row.join(',')}|${open}|${bag(inv)}`;
     const hit = fills.get(k);
     if (hit) return hit;
+    const { eq } = eqs.get(id)!;
     // Chests and gold doors return the tiles, so any one answer is as good as another.
-    const out = answers(eqs.get(id)!.eq, row, open, inv, once.has(id) ? 1 : Infinity);
+    const out = answers(eq, row, open, inv, once.has(id) ? 1 : Infinity);
+    // An equation can be filled before its letters are set to suit it, so every value they could have counts.
+    if (settable(eq, [...row, ...inv]).length) {
+      const known = new Set(out.map(r => sidesOf(eq, r)));
+      for (const set of could()) for (const r of answers(eq, row, open, inv, once.has(id) ? 1 : Infinity, set)) if (!known.has(sidesOf(eq, r))) { known.add(sidesOf(eq, r)); out.push(r); }
+    }
     fills.set(k, out);
     return out;
+  }
+  const sidesOf = (eq: Equation, row: (Tile | null)[]) => eq.sides.map(w => bag(row.filter((t, i): t is Tile => !!t && eq.slotSides[i] === w))).join('|');
+  const setters = new Map(settersOf(level).map(x => [x.id, x.sets]));
+  /** Every way to fill a setter that gives its letter a value, with `set` for the other letters. */
+  function turns(id: string, row: (Tile | null)[], open: number[], inv: Tile[], set: Settings): (Tile | null)[][] {
+    const { eq } = eqs.get(id)!, letter = setters.get(id)!, k = `${id}|${row.join(',')}|${open}|${bag(inv)}|${Object.values(set).join()}`;
+    let out = fills.get(k);
+    if (!out) fills.set(k, out = fillings(eq, row, open, inv, Infinity, r => solveFor(eq, r, letter, set)));
+    return out;
+  }
+  let reach: Settings[] | null = null;
+  /** Every combination of values that the letters could be given with all the tiles there are. */
+  function could(): Settings[] {
+    if (reach) return reach;
+    const s = newState(level), tiles = level.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.chests ?? []).flatMap(c => c.tiles), ...(r.vaults ?? []).flatMap(v => parseEquation(v.eq).initial.flatMap(t => t ?? []))]).filter(t => t !== STAR);
+    let list: Settings[] = [{}];
+    const left = settersOf(level);
+    while (left.length) {
+      const i = left.findIndex(x => !settable(parseEquation(x.eq), []).some(t => t[0] !== x.sets && left.some(y => y.sets === t[0])));
+      if (i < 0) throw new Error(`${level.id}: the setters go round in a circle`);
+      const [x] = left.splice(i, 1), { eq } = eqs.get(x!.id)!, row = s.slots[x!.id]!, open = [...row.keys()].filter(n => !row[n]);
+      list = list.flatMap<Settings>(set => [...new Set((open.length ? turns(x!.id, row, open, tiles, set) : [row]).map(r => solveFor(eq, r, x!.sets, set)))].flatMap<Settings>(v => (v ? [{ ...set, [`${x!.sets}:?`]: v }] : [])));
+    }
+    return reach = list;
   }
   /** Forging counts as one step: fill the left and take what it makes. So does giving it back and emptying the left. */
   function forging(id: string, s: State, at: string): [string, State][] {
@@ -140,7 +170,7 @@ export function solve(level: Level, limit = 200_000, stars = 0, plain = false): 
         if (held.length) {
           const empty = row.map((t, i) => (mine.includes(i) ? null : t));
           out.push([`empty ${id}${side ?? ''} (${held.join(' ')}) from ${at}`, { ...s, at, inventory: [...s.inventory, ...held], slots: { ...s.slots, [id]: empty }, freeSide: vault ? { ...s.freeSide, [id]: side } : s.freeSide }]);
-        } else for (const full of ways(id, row, mine, s.inventory.filter(t => t !== STAR))) {
+        } else for (const full of setters.has(id) ? turns(id, row, mine, s.inventory.filter(t => t !== STAR), settings(level, s)) : ways(id, row, mine, s.inventory.filter(t => t !== STAR && !(vault && isSettable(t))))) {
           const inv = [...s.inventory];
           for (const i of mine) if (full[i]) inv.splice(inv.indexOf(full[i]), 1);
           out.push([`fill ${id}: ${mine.map(i => full[i] ?? '_').join(' ')} from ${at}`, { ...s, at, inventory: inv, slots: { ...s.slots, [id]: full }, freeSide: vault ? { ...s.freeSide, [id]: null } : s.freeSide }]);

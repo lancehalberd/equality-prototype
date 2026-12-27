@@ -10,6 +10,7 @@ import { frac } from './frac.ts';
  * Functions of x are tiles too: "x", "sinx", "cosx" and "lnx", or "#3*x^2" for 3x².
  * A picture is "name:value", such as "dog:4" or "pie3of8:3/8". The player never sees the value.
  * A letter is written the same way, such as "x:4" or "y:−3". Its value is for the player to work out.
+ * "x:?" is a letter the player sets. What it's worth depends on the state of play: see `settings` in rules.ts.
  */
 export type Tile = string;
 export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture' | 'letter' | 'function';
@@ -23,8 +24,13 @@ const FUNCTIONS: Record<string, 'x' | 'sin' | 'cos' | 'ln'> = { x: 'x', sinx: 's
 /**
  * Carved frames. "d/dx( … )" is a derivative. "∫ a b … dx" is an integral from a to b. "det( a b c d )" is
  * a determinant, row by row. The limits and entries are one tile each: see `entry` in equation.ts.
+ * Figures work the same way: "rect( w h )", "tri( w h )" and "disc( r )" are the area of a rectangle, a right
+ * triangle and a circle, and "hyp( a b )" is the length of a right triangle's longest side.
  */
-export const FRAMES = ['d/dx(', '∫', 'dx', 'det('];
+export const ENTRIES: Record<string, number> = { '∫': 2, 'det(': 4, 'rect(': 2, 'tri(': 2, 'hyp(': 2, 'disc(': 1 };
+export const FRAMES = [...Object.keys(ENTRIES), 'd/dx(', 'dx'];
+/** Whether a tile is a letter that the player sets. */
+export const isSettable = (t: Tile) => /^[a-z]:\?$/.test(t);
 /** Stands for a limit or an entry that hasn't been filled in. */
 export const MISSING = '?';
 
@@ -45,6 +51,7 @@ export function tileValue(t: Tile): Value {
   const [, minus, over, under] = /^(−?)(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
   if (over) return rational(frac(BigInt(over) * (minus ? -1n : 1n), BigInt(under ?? 1)));
   if (/^√\d+$/.test(t)) return sqrt(integer(BigInt(t.slice(1))));
+  if (isSettable(t)) throw new MathError(`${t[0]} isn’t set`);
   const hidden = /:(.+)$/.exec(t)?.[1];
   if (hidden) return tileValue(hidden);
   throw new MathError(`Unknown tile ${t}`);
@@ -116,6 +123,14 @@ export function evaluate(tiles: readonly Tile[]): Value {
     if (t === 'd/dx(') { i++; const v = sum(); close(')'); return derivative(v); }
     if (t === '∫') { i++; const from = entry(), to = entry(), v = sum(); close('dx'); return integral(from, to, v); }
     if (t === 'det(') { i++; const [a, b, c, d] = [entry(), entry(), entry(), entry()]; close(')'); return sub(mul(a, d), mul(b, c)); }
+    if (t && t in ENTRIES) {
+      i++;
+      const sides = Array.from({ length: ENTRIES[t]! }, entry), [a, b = a] = sides as [Value, Value?];
+      close(')');
+      if (sides.some(v => isFunction(v) || v.num <= 0)) throw new MathError('A length has to be more than 0');
+      if (t === 'disc(') return mul(constant('π'), mul(a, a));
+      return t === 'hyp(' ? sqrt(add(mul(a, a), mul(b, b))) : t === 'tri(' ? div(mul(a, b), integer(2)) : mul(a, b);
+    }
     if (!isNum(t)) throw new MathError(t === undefined ? 'It ends too early' : `${t} is out of place`);
     i++;
     return tileValue(t!);

@@ -11,7 +11,7 @@ export const hasRiddles = (l: Level) => l.rooms.some(r => r.clues?.some(c => c.s
 /** Levels with a variable in them: a letter to work out, or a function of x. Showing values as you go would give the answer away, so they have no decimals. */
 export const hasVariables = (l: Level) =>
   [...l.doors.map(d => d.eq), ...l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.clues ?? []), ...(r.starChests ?? []).flatMap(c => c.tiles),
-    ...[...(r.vaults ?? []), ...(r.lamps ?? []), ...(r.forges ?? [])].map(e => e.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])]
+    ...[...(r.vaults ?? []), ...(r.lamps ?? []), ...(r.forges ?? []), ...(r.setters ?? [])].map(e => e.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])]
     .some(text => text.split(' ').some(t => ['letter', 'function'].includes(tileKind(t.replace(/^\[(.*)\]$/, '$1')))));
 export const givesStars = (l: Level) => !l.reward;
 export const isLit = (l: Level, s: State, lamp: string) => result(l, s, lamp).solved;

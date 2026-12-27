@@ -87,7 +87,7 @@ function draw(note = '', tell = false) {
   const again = d.slot ? `[data-eq="${d.eq}"][data-slot="${d.slot}"]`  : 'inv' in d ? `#tray [data-tile="${d.tile}"]` : null;
   map.innerHTML = mapHtml({ level, s: state, sel, done: save.done, stars: save.stars ?? {}, decimals: !!save.decimals && !hasVariables(level) });
   $('decimals').setAttribute('aria-pressed', String(!!save.decimals));
-  tray.innerHTML = trayHtml(state, sel);
+  tray.innerHTML = trayHtml(level, state, sel);
   flights.mark();
   if (again) (document.querySelector<HTMLElement>(again) ?? tray.querySelector<HTMLElement>('.tile'))?.focus({ preventScroll: true });
   map.dataset.level = level.id;
@@ -159,7 +159,7 @@ $('tip').onclick = () => {
 /* ---------- moves ---------- */
 
 /** Everything about a level that a saved game depends on. */
-const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests, ...(r.lamps || r.starChests ? [r.lamps, r.starChests] : []), ...(r.forges ? [r.forges] : [])]), l.doors]);
+const shapeOf = (l: Level) => JSON.stringify([l.start, l.rooms.map(r => [r.id, r.tiles, r.vaults, r.chests, ...(r.lamps || r.starChests ? [r.lamps, r.starChests] : []), ...(r.forges ? [r.forges] : []), ...(r.setters ? [r.setters] : [])]), l.doors]);
 function keep() { (save.shapes ??= {})[level.id] = shapeOf(level); (save.last ??= {})[worldOf(level.id).id] = level.id; save.where = level.id; save.states[level.id] = state; store(save); }
 
 /** Where a tile dragged by hand was let go. It flies from there, not from where it started. */
@@ -378,6 +378,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>d/dx( ) takes the derivative of what’s inside. ∫ takes the area under it, from the lower limit to the upper one. The spaces for limits, and the ones in a determinant, take one number each and can’t be left blank.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
+<li>A green panel decides what a letter is worth, and changes it all over the level at once. The letter is red while it has no value, or could be more than one number.</li>
 <li>A forge works out what’s on its left and makes it into a single tile, which you can take. The tiles you used stay locked in until you bring back a tile of the same value.</li>
 <li>Riddle chests never tell you what’s wrong with an answer. The wall shows what the pictures mean. Levels with riddles are always optional. In the towers they’re in purple bonus rooms.</li>
 <li>A negative number such as −3 can be a single tile. It stays whole, so −3 squared is 9.</li>
@@ -593,7 +594,7 @@ const stars = (w: World) => (givesStars(levelsOf(w)[0]!) ? `, ${levelsOf(w).redu
 function chooseWorld() {
   show(`<h2>Choose a world</h2>${WORLDS.map(w => {
     const got = levelsOf(w).filter(l => save.done.includes(l.id)).length;
-    return `<button class="pick world" data-level="${save.last?.[w.id] ?? w.floors[0]!.hub.id}">${w.trophy ? trophyHtml(w, finished(w) ? 'won' : 'missing') : ''}<b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${levelsOf(w).length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span>${finished(w) ? `<span class="got">${w.trophy}</span>` : ''}</button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
+    return `<button class="pick world" data-level="${exists(save.last?.[w.id] ?? '') ? save.last![w.id] : w.floors[0]!.hub.id}">${w.trophy ? trophyHtml(w, finished(w) ? 'won' : 'missing') : ''}<b>${w.name}</b><span>${w.about}</span><span class="got">${got ? `${got} of ${levelsOf(w).length} levels finished${stars(w)}` : started(w) ? 'Started' : 'Not started'}</span>${finished(w) ? `<span class="got">${w.trophy}</span>` : ''}</button>${started(w) ? `<button class="reset" data-do="reset" data-world="${w.id}">Reset ${w.name}</button>` : ''}`;
   }).join('')}<div class="acts"><button class="plain" data-do="close">Close</button></div>`);
 }
 $('worlds').onclick = chooseWorld;

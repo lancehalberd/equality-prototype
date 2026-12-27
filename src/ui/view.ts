@@ -1,12 +1,12 @@
 /** Turns a level and its state into HTML. Reads the rules, never changes them. */
-import { isHidden, STAR, tileFor, tileKind, tileValue, written, type Tile } from '../math/expr.ts';
+import { ENTRIES, isHidden, isSettable, STAR, tileFor, tileKind, tileValue, written, type Tile } from '../math/expr.ts';
 import type { Chest, Door, Level, Room, StarChest } from '../game/types.ts';
 import { pictureHtml, pictureName } from './pictures.ts';
 import { givesStars, hasRiddles, mostStars, starsNow } from '../game/stars.ts';
 import { format, formatDecimal } from '../math/value.ts';
 import { doorSize, floorSpot, slotSize, spotsIn, stacks } from '../game/layout.ts';
 import { type Cell, check, isTall, type Equation, type Result, type Side, type SideResult } from '../game/equation.ts';
-import { equationOf, isOpen, isOutput, lockedReason, owed, result, settles, starsWon, type State } from '../game/rules.ts';
+import { equationOf, isOpen, isOutput, lockedReason, owed, result, settings, settles, starsWon, type State } from '../game/rules.ts';
 import { reachableRooms, whereToStand } from '../game/access.ts';
 import { floorName, floorOf, isHub, levelById, nextFloor, worldOf } from '../worlds/index.ts';
 import { trophyHtml } from './trophies.ts';
@@ -76,6 +76,14 @@ ${Array.from({ length: of }, (_, i) => `<path transform="translate(${46 - of * w
 
 interface Ctx { level: Level; s: State; sel: Selection; done: string[]; stars: Record<string, number>; decimals: boolean }
 
+/** Figures with their lengths left to fill in. What the player is asked for is the part in gold: the area, or the longest side. */
+const FIGURES: Record<string, { say: string; draw: string }> = {
+  'rect(': { say: 'area of a rectangle, from its height and width', draw: '<svg viewBox="0 0 54 42" aria-hidden="true"><rect class="gold" x="3" y="3" width="48" height="36"/></svg>' },
+  'tri(': { say: 'area of a right triangle, from its height and base', draw: '<svg viewBox="0 0 54 42" aria-hidden="true"><path class="gold" d="M51 3V39H3z"/><path class="thin" d="M43 39v-8h8"/></svg>' },
+  'hyp(': { say: 'longest side of a right triangle, from the other two', draw: '<svg viewBox="0 0 54 42" aria-hidden="true"><path class="edge" d="M51 3V39H3"/><path class="thin" d="M43 39v-8h8"/><path class="long" d="M3 39L51 3"/></svg>' },
+  'disc(': { say: 'area of a circle, from its radius', draw: '<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="gold" cx="24" cy="24" r="21"/><path class="radius" d="M24 24H45"/><circle cx="24" cy="24" r="3.500" fill="#1a2a78"/></svg>' },
+};
+
 /** Puts the cells of a side together, with limits beside their ∫ and the entries of a determinant in a square. */
 function framed(list: Cell[], html: string[]): string {
   let out = '', open = 0;
@@ -84,6 +92,7 @@ function framed(list: Cell[], html: string[]): string {
     // The upper limit is written after the lower one, and drawn above it.
     if (sign === '∫') { out += `<span class="integral" role="img" aria-label="integral, from the lower number to the upper one"></span><span class="limits">${html[i + 2]}${html[i + 1]}</span>`; i += 2; }
     else if (sign === 'det(') { out += `<span class="det" role="group" aria-label="determinant">${html.slice(i + 1, i + 5).join('')}</span>`; i += 5; }
+    else if (sign in FIGURES) { const n = ENTRIES[sign]!, { say, draw } = FIGURES[sign]!; out += `<span class="fig ${n > 1 ? '' : 'line'}" role="group" aria-label="${say}">${draw}${html.slice(i + 1, i + 1 + n).reverse().join('')}</span>`; i += n + 1; }
     else if (sign === 'd/dx(' && ++open) out += '<span class="fix ddx" role="img" aria-label="derivative of"><b>d</b><b>d<i>x</i></b></span><span class="fix paren">(</span>';
     else if (sign === ')' && open) { open--; out += '<span class="fix paren">)</span>'; }
     else if (sign === 'dx') out += '<span class="fix dx">d<i>x</i></span>';
@@ -92,10 +101,12 @@ function framed(list: Cell[], html: string[]): string {
   return out;
 }
 
+/** Marks a letter in red while it has no value. */
+const unset = (c: Pick<Ctx, 'level' | 's'>, t: Tile) => (isSettable(t) && !settings(c.level, c.s)[t] ? 'unset' : '');
 function cells(c: Ctx, id: string, list: Cell[]): string {
   const near = whereToStand(c.level, c.s, id), used = c.s.opened[id];
   return framed(list, list.map(x => {
-    if ('fixed' in x) return `<span class="fix ${tileKind(x.fixed) === 'picture' ? 'art' : ''}">${face(x.fixed)}</span>`;
+    if ('fixed' in x) return `<span class="fix ${tileKind(x.fixed) === 'picture' ? 'art' : ''} ${unset(c, x.fixed)}">${face(x.fixed)}</span>`;
     // Something opened for good shows how it was solved, each tile carved where it was.
     if (used) {
       const u = used[x.slot];
@@ -103,7 +114,7 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
       return `<span class="fix kept ${fit(u)} ${tileKind(u) === 'picture' ? 'art' : tileKind(u) === 'function' ? 'function' : ''}">${u[0] === '−' && u.length > 1 ? `(${face(u)})` : face(u)}</span>`;
     }
     const t = c.s.slots[id]![x.slot], data = `data-eq="${id}" data-slot="${x.slot}"`;
-    if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`);
+    if (t) return tileHtml(t, data, `${say(t)}, placed. Take back`, unset(c, t));
     if (isOutput(c.level, id, x.slot)) {
       const due = owed(c.level, c.s, id);
       if (!due) return '<span class="slot" role="img" aria-label="What the forge makes appears here"></span>';
@@ -119,7 +130,7 @@ function cells(c: Ctx, id: string, list: Cell[]): string {
 /** A chest that asks for a letter's value and holds the letter proves the player knows it, so there is nothing left to keep quiet about. */
 const isKnown = (c: Ctx, letter: Tile) => c.level.rooms.some(r => r.chests?.some(b => b.id in c.s.opened && b.tiles.includes(letter)));
 /** Pictures, riddles and letters still to be worked out have no values shown. */
-const isSecret = (c: Ctx, id: string) => usesPictures(c, id) || tokens(c, id).some(t => isHidden(t) && !isKnown(c, t));
+const isSecret = (c: Ctx, id: string) => usesPictures(c, id) || tokens(c, id).some(t => isHidden(t) && !isSettable(t) && !isKnown(c, t));
 /** Everything in an equation, carved or placed. */
 const tokens = (c: Ctx, id: string): Tile[] => [...equationOf(c.level, id).eq.cells.map(x => ('fixed' in x ? x.fixed : null)), ...(c.s.opened[id] ?? c.s.slots[id]!)].filter(t => t !== null);
 /** Riddles don't even say that an answer is wrong. */
@@ -147,15 +158,15 @@ function note(c: Ctx, id: string): string {
 function stacked(level: Level, id: string): boolean {
   const d = level.doors.find(x => x.id === id);
   if (d) return !doorSpot(level, d).vertical;
-  const r = level.rooms.find(x => [...(x.vaults ?? []), ...(x.chests ?? []), ...(x.lamps ?? []), ...(x.forges ?? [])].some(e => e.id === id))!;
-  const e = [...(r.vaults ?? []), ...(r.chests ?? []), ...(r.lamps ?? []), ...(r.forges ?? [])].find(x => x.id === id)!;
+  const r = level.rooms.find(x => [...(x.vaults ?? []), ...(x.chests ?? []), ...(x.lamps ?? []), ...(x.forges ?? []), ...(x.setters ?? [])].some(e => e.id === id))!;
+  const e = [...(r.vaults ?? []), ...(r.chests ?? []), ...(r.lamps ?? []), ...(r.forges ?? []), ...(r.setters ?? [])].find(x => x.id === id)!;
   return stacks(r, e.eq, slotSize(level.rooms));
 }
 
 /** The current value of a side as a decimal, or a dash when it has none yet. */
 const decimal = (x?: SideResult) => `<span class="dec">${x?.value ? formatDecimal(x.value) : '–'}</span>`;
 function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div class="row">${html}</div>`): string {
-  const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!), secret = isSecret(c, id);
+  const { eq } = equationOf(c.level, id), r = check(eq, c.s.opened[id] ?? c.s.slots[id]!, settings(c.level, c.s)), secret = isSecret(c, id);
   const halves = eq.sides.map((w, i) => `${i ? `<span class="fix sign">${SIGN[eq.relations[i - 1]!][0]}</span>` : ''}
 <div class="half">${wrap(w, cells(c, id, eq.cells.filter(x => x.side === w)))}${c.decimals ? (secret ? '<span class="dec">?</span>' : decimal(r.of[w])) : ''}</div>`);
   const tall = eq.sides.map(w => (isTall(eq, w) ? 'tall' : ''));
@@ -183,6 +194,12 @@ function forge(c: Ctx, id: string): string {
   const wrap = (w: Side, html: string) => `<div class="side ${w === 'R' ? 'out' : due ? 'locked' : ''}">${w === 'L' && due ? PADLOCK : ''}${html}</div>`;
   const text = due ? `Bring back ${format(due)}` : left.full && left.error ? left.error : 'Forge';
   return `<div class="forge ${due ? 'owing' : ''}" data-id="${id}" role="group" aria-label="Forge">${sidesHtml(c, id, wrap)}${noteHtml(c, text)}</div>`;
+}
+
+function setter(c: Ctx, id: string, letter: string): string {
+  const is = !!settings(c.level, c.s)[`${letter}:?`], full = c.s.slots[id]!.every(Boolean);
+  return `<div class="setter ${is ? 'set' : ''}" data-id="${id}" role="group" aria-label="Sets ${letter} everywhere. ${is ? 'It has a value' : 'It has no value yet'}">
+${sidesHtml(c, id)}${noteHtml(c, is ? `Sets ${letter}` : full ? `${letter} needs exactly one value` : `${letter} isn’t set`)}</div>`;
 }
 
 function lamp(c: Ctx, id: string): string {
@@ -245,7 +262,7 @@ function room(c: Ctx, r: Room, near: Set<string>): string {
   }).join('');
   return `<div class="room ${cls} ${r.bonus ? 'bonus' : ''}" data-room="${r.id}" style="${pos}">${r.name ? `<span class="name">${esc(r.name)}</span>` : ''}${tiles}
 ${r.clues ? at('clues', `<div class="clues" role="group" aria-label="Carved on the wall">${r.clues.map(clue).join('')}</div>`) : ''}
-${each(r.chests, b => b.id, b => chest(c, b))}${each(r.vaults, v => v.id, v => vault(c, v.id))}${each(r.lamps, v => v.id, v => lamp(c, v.id))}${each(r.forges, v => v.id, v => forge(c, v.id))}
+${each(r.chests, b => b.id, b => chest(c, b))}${each(r.vaults, v => v.id, v => vault(c, v.id))}${each(r.lamps, v => v.id, v => lamp(c, v.id))}${each(r.forges, v => v.id, v => forge(c, v.id))}${each(r.setters, v => v.id, v => setter(c, v.id, v.sets))}
 ${each(r.portals, p => p, p => arch(p, c.done.includes(p), c.stars[p] ?? 0))}${each(r.starChests, b => b.id, b => starChest(c, b))}
 ${r.goal ? at('goal', goal(c, r.id)) : ''}</div>`;
 }
@@ -279,11 +296,11 @@ export function mapHtml(c: Ctx): string {
 }
 
 const order = (t: Tile) => ({ star: -1, number: 0, constant: 1, letter: 1.4, picture: 1.5, function: 1.7, operator: 2 })[tileKind(t)] * 1e6 + (tileKind(t) === 'number' ? tileValue(t).num : t.charCodeAt(0));
-export function trayHtml(s: State, sel: Selection): string {
+export function trayHtml(level: Level, s: State, sel: Selection): string {
   const kinds = [...new Set(s.inventory)].sort((a, b) => order(a) - order(b));
   if (!kinds.length) return '<span class="unseen-text">You have no tiles.</span>';
   return kinds.map(t => {
     const n = s.inventory.filter(x => x === t).length;
-    return tileHtml(t, `data-inv data-count="${n}"`, `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : '', n > 1 ? `<span class="count">${n}</span>` : '');
+    return tileHtml(t, `data-inv data-count="${n}"`, `${say(t)}${n > 1 ? `, you have ${n}` : ''}`, sel && 'tile' in sel && sel.tile === t ? 'sel' : unset({ level, s }, t), n > 1 ? `<span class="count">${n}</span>` : '');
   }).join('');
 }

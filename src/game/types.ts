@@ -31,6 +31,11 @@ export interface Room {
   forges?: { id: string; eq: EquationText }[];
   /** Equations that hold a star. It shines, and counts at the exit, only while the equation is true. */
   lamps?: { id: string; eq: EquationText }[];
+  /**
+   * Panels that decide what a letter is worth, wherever it is in the level: `{ id, eq: '_ × x:? = 12', sets: 'x' }`.
+   * A letter has one setter. It needs exactly one value: until it has that, nothing with the letter in it is true.
+   */
+  setters?: { id: string; eq: EquationText; sets: string }[];
   /** Boxes that open for a number of stars (used by the hub). The stars are spent for good. */
   starChests?: StarChest[];
   /** Solved equations on the wall, which show what the pictures or letters in this room stand for. */

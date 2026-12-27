@@ -32,7 +32,25 @@ function onGrid(outline: [number, number][], w: number, h: number, color: string
   const grid = [...Array.from({ length: w - 1 }, (_, i) => `M${at(i + 1, 0)}V${y0 + h * u}`), ...Array.from({ length: h - 1 }, (_, i) => `M${at(0, i + 1)}H${x0 + w * u}`)].join('');
   return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${color}"/><path d="${grid}" clip-path="url(#${id})" stroke="${INK}" stroke-width="1.200" stroke-dasharray="3 2"/>${line(d, 2.800)}`;
 }
+/** What a matrix does to a small square with a flag in it. The square it started as is dashed. */
+function matrix([a, c]: [number, number], [b, d]: [number, number]): string {
+  const u = 21, x0 = a < 0 ? 30 : a > 1 ? 9 : 10, y0 = d > 1 ? 47 : 37, at = (x: number, y: number) => `${x0 + u * (x * a + y * b)} ${y0 - u * (x * c + y * d)}`;
+  const path = (p: [number, number][]) => `M${p.map(q => at(...q)).join('L')}`;
+  return `<path d="${path([[0, 0], [1, 0], [1, 1], [0, 1]])}z" fill="#5fd0ae"/>${line(`${path([[0, 0], [1, 0], [1, 1], [0, 1]])}z`, 2.600)}`
+    + `<path d="M${x0} ${y0}h${u}v${-u}h${-u}z" fill="none" stroke="#8a4a1f" stroke-width="1.800" stroke-dasharray="3 2.500"/>` + line(path([[0.300, 0.180], [0.300, 0.820], [0.750, 0.820]]) + path([[0.300, 0.500], [0.620, 0.500]]), 3, LINE);
+}
+const FRUIT: Record<string, { one: string; draw: (x: number) => string }> = {
+  apple: { one: 'apple', draw: x => `<circle cx="${x - 4}" cy="30" r="9" fill="#cf2440"/><circle cx="${x + 4}" cy="30" r="9" fill="#cf2440"/>${line(`M${x} 23Q${x} 16 ${x + 3} 13`, 2.600, '#8a4a1f')}<path d="M${x + 1} 18q7-7 11-2-5 6-11 2z" fill="#2f8f4e"/>` },
+  pear: { one: 'pear', draw: x => `<circle cx="${x}" cy="34" r="10.500" fill="#8fbf3a"/><circle cx="${x}" cy="22" r="6.500" fill="#8fbf3a"/><path d="M${x - 9} 30L${x - 6} 21H${x + 6}L${x + 9} 30z" fill="#8fbf3a"/>${line(`M${x} 16Q${x} 10 ${x + 3} 7`, 2.600, '#8a4a1f')}` },
+};
+/** "turn30": a dial turned that many degrees up from the right, with the height of its tip marked. */
+function dial(deg: number): string {
+  const a = deg * Math.PI / 180, x = (30 + 21 * Math.cos(a)).toFixed(1), y = (26 - 21 * Math.sin(a)).toFixed(1);
+  return `<circle cx="30" cy="26" r="21" fill="#fff" stroke="${INK}" stroke-width="2.400"/>${line('M5 26H55', 1.500)}${line(`M30 26L${x} ${y}`, 2.600)}${line(`M${x} 26V${y}`, 5, LINE)}${dot(+x, +y, 3.200)}`;
+}
 const GRIDS: Record<string, Picture> = {
+  half3x2: { say: 'triangle, half of a rectangle 3 by 2', draw: onGrid([[0, 0], [3, 2], [0, 2]], 3, 2, '#ff8f5a') },
+  diamond: { say: 'square standing on its corner, inside a square 2 by 2', draw: onGrid([[1, 0], [2, 1], [1, 2], [0, 1]], 2, 2, '#d99bf0') },
   tile2x2: { say: 'square, 2 squares by 2', draw: onGrid([[0, 0], [2, 0], [2, 2], [0, 2]], 2, 2, '#ffc933') },
   tile3x2: { say: 'rectangle, 3 squares by 2', draw: onGrid([[0, 0], [3, 0], [3, 2], [0, 2]], 3, 2, '#7fb4ff') },
   tile3x3: { say: 'square, 3 squares by 3', draw: onGrid([[0, 0], [3, 0], [3, 3], [0, 3]], 3, 3, '#ffc933') },
@@ -66,6 +84,13 @@ const GRAPHS: Record<string, Picture> = {
   ramp3: { say: 'graph of a line that goes up 1 for each 1 across, with the part under it shaded for 3 squares across', draw: area([[0, 0], [3, 3], [3, 0]], [[0, 0], [4, 4]]) },
 };
 
+const MATRICES: Record<string, Picture> = {
+  wide2: { say: 'square with a flag, stretched to twice as wide', draw: matrix([2, 0], [0, 1]) },
+  lean2: { say: 'square with a flag, stretched to twice as tall and leaning over', draw: matrix([1, 0], [1, 2]) },
+  flip1: { say: 'square with a flag, flipped so that the flag points the other way', draw: matrix([-1, 0], [0, 1]) },
+  flip2: { say: 'square with a flag, flipped and stretched to twice as tall', draw: matrix([-1, 0], [0, 2]) },
+};
+
 /** "pie3of8": a circle cut into 8 with 3 filled in. */
 function pie(n: number, of: number): string {
   const p = (i: number) => { const a = (i / of - 0.25) * 2 * Math.PI; return `${(30 + 22 * Math.cos(a)).toFixed(1)} ${(26 + 22 * Math.sin(a)).toFixed(1)}`; };
@@ -84,7 +109,10 @@ function picture(tile: string): Picture {
   if (cut) return { say: `circle with ${cut[1]} of ${cut[2]} parts filled in`, draw: pie(Number(cut[1]), Number(cut[2])) };
   const warm = /^(above|below|zero)(\d)$/.exec(name);
   if (warm) return { say: warm[1] === 'zero' ? 'thermometer at the thick line' : `thermometer ${warm[2]} marks ${warm[1]} the thick line`, draw: thermometer(Number(warm[2]) * (warm[1] === 'below' ? -1 : 1)) };
-  const p = ANIMALS[name] ?? SHAPES[name] ?? GRIDS[name] ?? GRAPHS[name];
+  const some = /^(apple|pear)([12])$/.exec(name), turned = /^turn(\d+)$/.exec(name);
+  if (some) { const f = FRUIT[some[1]!]!; return some[2] === '1' ? { say: f.one, draw: f.draw(30) } : { say: `two ${f.one}s`, draw: f.draw(16) + f.draw(44) }; }
+  if (turned) return { say: `dial with its hand ${turned[1]} degrees round from the right, and the height of the tip marked`, draw: dial(Number(turned[1])) };
+  const p = MATRICES[name] ?? ANIMALS[name] ?? SHAPES[name] ?? GRIDS[name] ?? GRAPHS[name];
   if (!p) throw new Error(`No picture called ${name}`);
   return p;
 }

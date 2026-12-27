@@ -1,16 +1,18 @@
 /**
  * A tower for players who know some calculus, linear algebra and trig. Tiles can be functions of x, and
- * carved frames work on what is put inside them: derivatives, integrals and determinants.
+ * carved frames work on what is put inside them: derivatives, integrals and determinants. It keeps to the
+ * same rules as Primary Tower. Each floor starts with a room for each idea, and mixes them later.
  *
- *   Floor 1: x, sin x and cos x. Derivatives, areas, 2 by 2 determinants, and a forge that differentiates.
- *
- * It is built one floor at a time, so it has no trophy yet. It keeps to the same rules as Primary Tower.
+ *   Floor 1: derivatives, integrals and determinants of numbers, with parts of them filled in. No trig yet.
+ *   Floor 2: sin x and cos x, integrals from scratch, determinants of functions, and a forge that differentiates.
+ *   Floor 3: eˣ and ln x, and a letter k that the player sets.
  */
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
 
-// 2x, 3x², 4x − x², cos x + 4 and 2 sin x, each as one carved tile.
-const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', PARABOLA = '#4*x^1;-1*x^2', COS_4 = '#1*cos^1;4', TWO_SIN = '#2*sin^1';
+// 2x, 3x², 6x, 4x − x², cos x + 4, 2 sin x, sin x + 1 and cos² x − sin² x, each as one carved tile.
+const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', SIX_X = '#6*x^1', PARABOLA = '#4*x^1;-1*x^2';
+const COS_4 = '#1*cos^1;4', TWO_SIN = '#2*sin^1', SIN_1 = '#1*sin^1;1', COS2_SIN2 = '#1*cos^2;-1*sin^2';
 
 const FIRST: LevelPlan[] = [
   {
@@ -36,19 +38,41 @@ const FIRST: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ + _ ) = ${TWO_X}` }],
   },
   {
-    id: 'c1-area', title: 'Under the curve',
-    intro: 'An integral is the area under a curve, from the lower limit to the upper one. The two spaces beside the ∫ are the limits, and each takes one number.',
-    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump.',
+    id: 'c1-range', title: 'Between the limits',
+    intro: '∫ is the area under a curve between two limits. The upper space is where it ends, and the lower one is where it starts.',
+    hint: 'Integrating 2x gives x². So the door wants two squares that are 16 apart, and there’s more than one pair.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', '3', 'π', 'x', 'sinx', '^'], lamps: [{ id: 'l1', eq: '∫ _ _ _ _ _ dx = −9' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '3', '4', '5'], lamps: [{ id: 'l1', eq: `∫ _ _ ${THREE_X2} dx = 26` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 2' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ _ ${TWO_X} dx = 16` }],
+  },
+  {
+    id: 'c1-inside', title: 'What goes inside',
+    intro: 'This time the limits are set, and you choose what to integrate. It can have an x in it, or be just a number.',
+    hint: 'The area under a level line is a rectangle. That’s one way to do the lamp, so leave its tiles free.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '2', '5', 'x', 'x', '+', '×'], lamps: [{ id: 'l1', eq: '∫ 0 2 _ _ _ dx = 14' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ 0 4 _ _ _ dx = 16' }],
+  },
+  {
+    id: 'c1-corners', title: 'Two corners',
+    intro: 'Four numbers between bars are a determinant: top left times bottom right, minus top right times bottom left.',
+    hint: 'For the door, your two numbers have to multiply to 6. For the lamp, to 6 as well.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '6'], lamps: [{ id: 'l1', eq: 'det( 2 _ _ 1 ) = −4' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ 1 2 _ ) = 4' }],
   },
   {
     id: 'c1-det', title: 'Rows and columns',
-    intro: 'Four numbers between bars are a determinant: top left times bottom right, minus top right times bottom left.',
+    intro: 'Now all four numbers are up to you.',
     hint: 'A determinant is 0 when one row is a multiple of the other. Two rows can be the same.',
     start: 'a',
     rooms: [
@@ -56,32 +80,6 @@ const FIRST: LevelPlan[] = [
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ _ _ _ ) = −2' }],
-  },
-  {
-    id: 'c1-trip', title: 'Round trip',
-    intro: 'This forge differentiates what you put in it, and gives you the answer as a single tile. What you used stays locked in until you bring one back.',
-    hint: 'Everything here wants sin x, and you only have one. What has sin x as its derivative?',
-    start: 'a',
-    rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['sinx', 'cosx', '+', '−'], forges: [{ id: 'f1', eq: 'd/dx( _ _ ) = _' }], chests: [{ id: 'c1', eq: `_ _ _ = ${TWO_SIN}`, tiles: ['★'] }], lamps: [{ id: 'l1', eq: '∫ 0 π _ dx = 2' }] },
-      { id: 'x', cell: [1, 0], goal: true },
-    ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = cosx' }],
-  },
-  {
-    id: 'c1-finale', title: 'All at once',
-    intro: 'Derivatives, areas and a determinant, all after the same tiles.',
-    hint: 'The door between the rooms can be opened with x × x as well as x ^ 2. For the lamp, count backwards from 3.',
-    start: 'a',
-    rooms: [
-      { id: 'a', cell: [0, 1], tiles: ['x', 'x', 'x', '2', '4', '^', '+'] },
-      { id: 'b', cell: [1, 1], tiles: ['0', '3', 'sinx', '×'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −6' }], chests: [{ id: 'c1', eq: `d/dx( _ _ _ _ _ ) = ${COS_4}`, tiles: ['★'] }] },
-      { id: 'x', cell: [0, 0], goal: true },
-    ],
-    doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
-      { id: 'd2', a: 'a', b: 'x', eq: `det( _ _ _ _ ) = ${PARABOLA}` },
-    ],
   },
   {
     id: 'c1-graphs', title: 'Reading graphs', intro: 'A riddle, if you want one. The same line can be worth two different things. There are enough tiles for everything here, but only just.', hint: '',
@@ -100,24 +98,240 @@ const FIRST: LevelPlan[] = [
 
 const FIRST_HUB: LevelPlan = {
   id: 'c1-hub', title: 'Floor 1',
-  intro: 'Each archway leads to a level. Levels give stars, and stars open the blue chests here.',
-  hint: 'The numbers in the vault are the ones the last door wants. Integrating a derivative gives back what you started with: its value at the top limit, minus its value at the bottom one.',
-  start: 'gate',
+  intro: 'One room each for derivatives, integrals and matrices. Levels give stars, and stars open the blue chests here.',
+  hint: 'The integral of a derivative gives back what you started with: its value at the top limit, minus its value at the bottom one. The last door can be done without a power.',
+  start: 'slopes',
   rooms: [
-    { id: 'gate', name: 'Gatehouse', cell: [0, 1], tiles: ['x', '2', '^'], portals: ['c1-slopes', 'c1-constant', 'c1-area'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['×'] }] },
-    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['c1-graphs'], bonus: true, glass: true },
-    { id: 'lab', name: 'Laboratory', cell: [1, 1], tiles: ['+'], portals: ['c1-det', 'c1-trip', 'c1-finale'], vaults: [{ id: 'v1', eq: 'det( [3] [1] [3] [4] ) = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['x'] }, { id: 'k4', stars: 3, tiles: ['7'] }] },
-    { id: 'stairs', cell: [1, 0], goal: true },
+    { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '2', '^'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['×'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c1-graphs'], bonus: true, glass: true },
+    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '5'], portals: ['c1-range', 'c1-inside'], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 1, tiles: ['2'] }] },
+    { id: 'grids', name: 'Matrices', cell: [1, 0], tiles: ['+', 'x'], portals: ['c1-corners', 'c1-det'], starChests: [{ id: 'k5', stars: 2, tiles: ['3'] }, { id: 'k6', stars: 1, tiles: ['1'] }] },
+    { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [
-    { id: 'h1', a: 'gate', b: 'lab', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
-    { id: 'h2', a: 'lab', b: 'stairs', eq: '∫ _ _ d/dx( _ _ _ ) dx = 26', stays: true },
-    { id: 'h3', a: 'gate', b: 'riddle', eq: '', stars: 8, stays: true },
+    { id: 'h1', a: 'slopes', b: 'areas', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
+    { id: 'h2', a: 'areas', b: 'grids', eq: '∫ _ _ _ dx = 10' },
+    { id: 'h3', a: 'grids', b: 'stairs', eq: '∫ 0 _ d/dx( _ _ _ ) dx = 8', stays: true },
+    { id: 'h4', a: 'slopes', b: 'riddle', eq: '', stars: 7, stays: true },
+  ],
+};
+
+const SECOND: LevelPlan[] = [
+  {
+    id: 'c2-waves', title: 'Waves',
+    intro: '',
+    hint: 'The door has a few answers, and one of them uses no trig at all. The lamp needs −cos x, whose derivative is sin x.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', 'x', 'sinx', 'cosx', 'cosx', '−'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${SIN_1}` }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _' }],
+  },
+  {
+    id: 'c2-trip', title: 'Round trip',
+    intro: 'This forge differentiates what you put in it, and gives you the answer as a single tile. What you used stays locked in until you bring one back.',
+    hint: 'Everything here wants sin x, and you only have one. What has sin x as its derivative?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['sinx', 'cosx', '+', '−'], forges: [{ id: 'f1', eq: 'd/dx( _ _ ) = _' }], chests: [{ id: 'c1', eq: `_ _ _ = ${TWO_SIN}`, tiles: ['★'] }], lamps: [{ id: 'l1', eq: '∫ 0 π _ dx = 2' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = cosx' }],
+  },
+  {
+    id: 'c2-build', title: 'From scratch',
+    intro: 'Now the limits and the inside are both up to you.',
+    hint: 'The area under a level line at height 3 grows by 3 for each step across.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '6', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 9' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = −2' }],
+  },
+  {
+    id: 'c2-area', title: 'Under the curve',
+    intro: '',
+    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', '3', 'π', 'x', 'sinx', '^'], lamps: [{ id: 'l1', eq: '∫ _ _ _ _ _ dx = −9' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 2' }],
+  },
+  {
+    id: 'c2-turn', title: 'Quarter turn',
+    intro: 'A determinant can have functions in it too.',
+    hint: 'A determinant is 0 when its rows match, but there’s another way to get 0 that leaves the waves alone. For the lamp, put cos x in opposite corners.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', 'sinx', 'sinx', 'cosx', 'cosx'], lamps: [{ id: 'l1', eq: `det( _ _ _ _ ) = ${COS2_SIN2}` }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ _ _ _ ) = 0' }],
+  },
+  {
+    id: 'c2-finale', title: 'All at once',
+    intro: 'Derivatives, areas and a determinant, all after the same tiles.',
+    hint: 'The door between the rooms can be opened with x × x as well as x ^ 2. For the lamp, count backwards from 3.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['x', 'x', 'x', '2', '4', '^', '+'] },
+      { id: 'b', cell: [1, 1], tiles: ['0', '3', 'sinx', '×'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −6' }], chests: [{ id: 'c1', eq: `d/dx( _ _ _ _ _ ) = ${COS_4}`, tiles: ['★'] }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
+      { id: 'd2', a: 'a', b: 'x', eq: `det( _ _ _ _ ) = ${PARABOLA}` },
+    ],
+  },
+  {
+    id: 'c2-dials', title: 'Dials',
+    intro: 'A riddle, if you want one. The wall shows you what to look at on a dial. Lighting both lamps takes every tile.',
+    hint: '',
+    start: 'a',
+    // A dial is worth the height of its tip: the sine. Both lamps: 6 ÷ 4, −1 ÷ 2 and 1 + 1.
+    rooms: [
+      { id: 'a', cell: [0, 0], clues: ['turn90:1 = 1', 'turn30:1/2 + turn150:1/2 = turn90:1'], tiles: ['1', '1', '2', '4', '6', '−1', '+', '÷', '÷'], lamps: [{ id: 'l1', eq: 'turn90:1 + turn30:1/2 = _ _ _' }, { id: 'l2', eq: 'turn210:−1/2 = _ _ _' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'turn90:1 + turn90:1 = _ _ _' }],
+  },
+];
+
+const SECOND_HUB: LevelPlan = {
+  id: 'c2-hub', title: 'Floor 2',
+  intro: 'Sines and cosines, then whole integrals, and then everything together.',
+  hint: 'sin x has an area of 2 under its first hump, but there are plainer ways to make 2. The stairs want two squares that are 12 apart.',
+  start: 'waves',
+  rooms: [
+    { id: 'waves', name: 'Trig', cell: [0, 1], tiles: ['x', 'sinx', 'cosx'], portals: ['c2-waves', 'c2-trip'], starChests: [{ id: 'k1', stars: 2, tiles: ['−'] }, { id: 'k2', stars: 2, tiles: ['sinx'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c2-dials'], bonus: true, glass: true },
+    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '4'], portals: ['c2-build', 'c2-area'], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['π'] }] },
+    { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['^'], portals: ['c2-turn', 'c2-finale'], starChests: [{ id: 'k5', stars: 2, tiles: ['×'] }, { id: 'k6', stars: 2, tiles: ['2'] }] },
+    { id: 'stairs', cell: [0, 0], goal: true },
+  ],
+  doors: [
+    { id: 'h1', a: 'waves', b: 'areas', eq: 'd/dx( _ _ ) = _' },
+    { id: 'h2', a: 'areas', b: 'roof', eq: '∫ _ _ _ dx = 2' },
+    { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ _ _ d/dx( _ _ _ ) dx = 12', stays: true },
+    { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 8, stays: true },
+  ],
+};
+
+const THIRD: LevelPlan[] = [
+  {
+    id: 'c3-own', title: 'Its own slope',
+    intro: '',
+    hint: 'eˣ is its own derivative. The lamp can use eˣ as well, but e has another place to go: it’s a number, so it can be a limit.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', 'e', 'e', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ^ _ dx = e − 1' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = e ^ _' }],
+  },
+  {
+    id: 'c3-ln', title: 'Natural log',
+    intro: '',
+    hint: 'ln x has 1 ÷ x as its derivative. That’s also what to integrate from 1 to e.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '1', '2', 'e', 'x', 'x', 'lnx'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ÷ _ dx = 2' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _ ÷ _' }],
+  },
+  {
+    id: 'c3-tune', title: 'Fine tuning',
+    intro: 'You decide what k is worth. The green panel sets it for the whole level, and a k is red while it has no value.',
+    hint: 'The derivative of 3x² is 6x. So what should k be?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '5'], setters: [{ id: 's1', eq: 'k:? = _', sets: 'k' }], lamps: [{ id: 'l1', eq: `d/dx( k:? × x ^ _ ) = ${SIX_X}` }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ k:? ${TWO_X} dx = 9` }],
+  },
+  {
+    id: 'c3-flat', title: 'Falling flat',
+    intro: 'A determinant of 0 squashes everything flat. Any equation can set k, as long as k can only be one number.',
+    hint: 'For the lamp, k squared has to be your two numbers multiplied together. k is either 1 or 3.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['1', '1', '2', '3', '6', '9'], setters: [{ id: 's1', eq: '_ × k:? = _', sets: 'k' }], lamps: [{ id: 'l1', eq: 'det( k:? _ _ k:? ) = 0' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( k:? _ 1 _ ) = 16' }],
+  },
+  {
+    id: 'c3-mix', title: 'Moving limits',
+    intro: 'A chest stays open, even if you change k afterwards.',
+    hint: 'k ^ 3 = 8 makes k 2, and k ^ 1 = 8 makes it 8. The chest needs one and the lamp the other.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '4', '5', 'x', 'x', 'k:?'], setters: [{ id: 's1', eq: 'k:? ^ _ = 8', sets: 'k' }], chests: [{ id: 'c1', eq: 'd/dx( _ × _ ) = _', tiles: ['×', '★'] }], lamps: [{ id: 'l1', eq: '∫ 0 k:? _ _ _ dx = 48' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ k:? dx = 8' }],
+  },
+  {
+    id: 'c3-finale', title: 'Everything moves',
+    intro: '',
+    hint: 'k has to be 2 to get inside. For the lamp it has to be 4, and then the first door shuts, so finish in the other room first.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['2', '3', '5', 'x', 'x', '^'], setters: [{ id: 's1', eq: 'det( 3 k:? _ _ ) = 5', sets: 'k' }] },
+      { id: 'b', cell: [1, 1], tiles: ['1', 'e', 'e', 'x'], lamps: [{ id: 'l1', eq: '∫ 0 k:? _ dx = 8' }], chests: [{ id: 'c1', eq: 'd/dx( _ ^ _ ) = _ ^ _', tiles: ['★'] }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: 'k:? × _ = 10' },
+      { id: 'd2', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
+    ],
+  },
+  {
+    id: 'c3-stretch', title: 'Stretch and flip',
+    intro: 'A riddle, if you want one. Each picture shows what a matrix does to a small square. Lighting both lamps takes every tile.',
+    hint: '',
+    start: 'a',
+    // Each is worth its determinant: its area, negative when it is mirrored. Both lamps: 8 ÷ 2, 1 − 3 and 9 − 8.
+    rooms: [
+      { id: 'a', cell: [0, 0], clues: ['wide2:2 = 2', 'flip1:−1 = −1'], tiles: ['1', '2', '3', '8', '8', '9', '−', '−', '÷'], lamps: [{ id: 'l1', eq: 'wide2:2 + lean2:2 = _ _ _' }, { id: 'l2', eq: 'flip2:−2 = _ _ _' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'wide2:2 + flip1:−1 = _ _ _' }],
+  },
+];
+
+const THIRD_HUB: LevelPlan = {
+  id: 'c3-hub', title: 'Floor 3',
+  intro: 'eˣ and ln x, then a letter that you set, and then everything together.',
+  hint: 'The last door is gold, so it stays open once it’s been true for a moment. k can go back to what it was after that.',
+  start: 'growth',
+  rooms: [
+    { id: 'growth', name: 'eˣ and ln x', cell: [0, 1], tiles: ['e', 'x', 'x', '4'], portals: ['c3-own', 'c3-ln'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c3-stretch'], bonus: true, glass: true },
+    { id: 'knobs', name: 'Your choice', cell: [1, 1], tiles: ['5', '6'], setters: [{ id: 's1', eq: 'k:? = _', sets: 'k' }], portals: ['c3-tune', 'c3-flat'], starChests: [{ id: 'k3', stars: 2, tiles: ['9'] }, { id: 'k4', stars: 1, tiles: ['6'] }] },
+    { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['5', '+'], portals: ['c3-mix', 'c3-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['x'] }, { id: 'k6', stars: 2, tiles: ['4'] }] },
+    { id: 'stairs', cell: [0, 0], goal: true },
+  ],
+  doors: [
+    { id: 'h1', a: 'growth', b: 'knobs', eq: 'd/dx( _ ^ _ ) = e ^ _' },
+    { id: 'h2', a: 'knobs', b: 'roof', eq: 'det( k:? _ _ k:? ) = 0' },
+    { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ 0 k:? _ _ _ dx = 8', stays: true },
+    { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 8, stays: true },
   ],
 };
 
 export const CALCULUS: World = {
-  id: 'calculus', name: 'Calculus Tower',
-  about: 'For players who know some calculus. One floor so far, with derivatives, areas, determinants and a little trig.',
-  floors: [{ hub: arrange(FIRST_HUB), levels: FIRST.map(arrange) }],
+  id: 'calculus', name: 'Calculus Tower', trophy: 'Golden Calculus Trophy',
+  about: 'For players who know some calculus. Derivatives, integrals and determinants, then trig, then eˣ and ln x.',
+  floors: [
+    { hub: arrange(FIRST_HUB), levels: FIRST.map(arrange) },
+    { hub: arrange(SECOND_HUB), levels: SECOND.map(arrange) },
+    { hub: arrange(THIRD_HUB), levels: THIRD.map(arrange) },
+  ],
 };

@@ -5,10 +5,10 @@
  * add tiles and ways to go, so a level can never become unwinnable. The exception is a star
  * chest, which uses up its stars: hubs need spare stars at every point, and a test checks that.
  */
-import { isHidden, STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
+import { isHidden, isSettable, STAR, tileFor, tileKind, tileValue, type Tile } from '../math/expr.ts';
 import { equal, format, type Value } from '../math/value.ts';
 import type { Level } from './types.ts';
-import { parseEquation, check, isFramed, type Equation, type Result, type Side } from './equation.ts';
+import { parseEquation, check, isFramed, settable, solveFor, type Equation, type Result, type Settings, type Side } from './equation.ts';
 import { reachableRooms, route, standingRooms } from './access.ts';
 
 export interface State {
@@ -35,18 +35,19 @@ export const chestsOf = (level: Level) => level.rooms.flatMap(r => r.chests ?? [
 export const lampsOf = (level: Level) => level.rooms.flatMap(r => r.lamps ?? []);
 export const forgesOf = (level: Level) => level.rooms.flatMap(r => r.forges ?? []);
 export const starChestsOf = (level: Level) => level.rooms.flatMap(r => r.starChests ?? []);
+export const settersOf = (level: Level) => level.rooms.flatMap(r => r.setters ?? []);
 const puzzleDoors = (level: Level) => level.doors.filter(d => !d.stars);
-export const equationIds = (level: Level) => [...puzzleDoors(level), ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)].map(e => e.id);
+export const equationIds = (level: Level) => [...puzzleDoors(level), ...vaultsOf(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level), ...settersOf(level)].map(e => e.id);
 export function equationOf(level: Level, id: string): { eq: Equation; vault: boolean; forge: boolean } {
   const v = vaultsOf(level).find(x => x.id === id), f = forgesOf(level).find(x => x.id === id);
-  const e = v ?? f ?? [...level.doors, ...chestsOf(level), ...lampsOf(level)].find(x => x.id === id);
+  const e = v ?? f ?? [...level.doors, ...chestsOf(level), ...lampsOf(level), ...settersOf(level)].find(x => x.id === id);
   if (!e) throw new Error(`No equation "${id}" in ${level.id}`);
   return { eq: parseEquation(e.eq), vault: !!v, forge: !!f };
 }
 
 export function newState(level: Level, extra: Tile[] = []): State {
   const s: State = { at: level.start, inventory: [...extra], picked: [], slots: {}, freeSide: {}, opened: {}, seen: [] };
-  for (const d of [...puzzleDoors(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
+  for (const d of [...puzzleDoors(level), ...chestsOf(level), ...lampsOf(level), ...forgesOf(level), ...settersOf(level)]) s.slots[d.id] = [...parseEquation(d.eq).initial];
   for (const v of vaultsOf(level)) {
     const eq = parseEquation(v.eq);
     s.slots[v.id] = [...eq.initial];
@@ -57,7 +58,29 @@ export function newState(level: Level, extra: Tile[] = []): State {
   return settle(level, s);
 }
 
-export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!);
+const NOTHING: Settings = {}, worked = new WeakMap<State['slots'], Settings>();
+/** What each letter that the player sets is worth right now. One setter can use another's letter, but not in a circle. */
+export function settings(level: Level, s: State): Settings {
+  const setters = settersOf(level);
+  if (!setters.length) return NOTHING;
+  const hit = worked.get(s.slots);
+  if (hit) return hit;
+  const set: Record<Tile, Tile | null> = {}, busy = new Set<string>();
+  const work = (letter: string): Tile | null => {
+    const own = `${letter}:?`, by = setters.find(x => x.sets === letter);
+    if (own in set) return set[own]!;
+    if (!by || busy.has(letter)) return null;
+    busy.add(letter);
+    const eq = parseEquation(by.eq), row = s.slots[by.id]!, others: Record<Tile, Tile | null> = {};
+    let known = true;
+    for (const t of settable(eq, row)) if (t !== own) { others[t] = work(t[0]!); known &&= !!others[t]; }
+    return set[own] = known ? solveFor(eq, row, letter, others) : null;
+  };
+  for (const x of setters) work(x.sets);
+  worked.set(s.slots, set);
+  return set;
+}
+export const result = (level: Level, s: State, id: string): Result => check(equationOf(level, id).eq, s.slots[id]!, settings(level, s));
 export const isOpen = (level: Level, s: State, doorId: string) => doorId in s.opened || (doorId in s.slots && result(level, s, doorId).solved);
 /** Every star won in a hub so far: the ones left, and the ones spent on chests. */
 export const starsWon = (level: Level, s: State) => s.inventory.filter(t => t === STAR).length + starChestsOf(level).reduce((n, c) => n + (c.id in s.opened ? c.stars : 0), 0);
@@ -137,6 +160,8 @@ export function place(level: Level, s: State, tile: Tile, id: string, slot: numb
     if (isOutput(level, id, slot) && !due) return no('The forge fills that space itself');
     if (due && !settles(tile, due)) return no(`The forge needs ${format(due)} back`);
   }
+  // The value on one side of a vault can't be left to change once the other side has been emptied.
+  if (isSettable(tile) && equationOf(level, id).vault) return no('A letter you can set doesn’t go in a vault');
   const at = s.inventory.lastIndexOf(tile);
   if (at < 0) return no('You don’t have that tile');
   const inv = s.inventory.toSpliced(at, 1), old = s.slots[id]![slot];

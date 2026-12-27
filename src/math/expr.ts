@@ -8,17 +8,21 @@ import { frac } from './frac.ts';
  * A forge can also make negative numbers and fractions ("−2", "5/3"), and anything else as "#" and
  * its exact value, such as "#2*3^1/2" for 2√3. Each is one tile: "−2" squared is 4.
  * A picture is "name:value", such as "dog:4" or "pie3of8:3/8". The player never sees the value.
+ * A letter is written the same way, such as "x:4" or "y:−3". Its value is for the player to work out.
  */
 export type Tile = string;
-export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture';
+export type TileKind = 'number' | 'constant' | 'operator' | 'star' | 'picture' | 'letter';
 
 /** A star, carried like a tile but never part of an equation. */
 export const STAR = '★';
 const OPERATORS = ['+', '−', '×', '÷', '^', '√', '!', '(', ')'];
 
 export function tileKind(t: Tile): TileKind {
-  return t === STAR ? 'star' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
+  return t === STAR ? 'star' : /^[a-z]:/.test(t) ? 'letter' : t.includes(':') ? 'picture' : OPERATORS.includes(t) ? 'operator' : /^−?\d+(\/\d+)?$/.test(t) ? 'number' : 'constant';
 }
+
+/** Pictures and letters: tiles that stand for a number without saying which. */
+export const isHidden = (t: Tile) => tileKind(t) === 'picture' || tileKind(t) === 'letter';
 
 export function tileValue(t: Tile): Value {
   if (t === 'π' || t === 'e') return constant(t);
@@ -27,8 +31,8 @@ export function tileValue(t: Tile): Value {
   const [, minus, over, under] = /^(−?)(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
   if (over) return rational(frac(BigInt(over) * (minus ? -1n : 1n), BigInt(under ?? 1)));
   if (/^√\d+$/.test(t)) return sqrt(integer(BigInt(t.slice(1))));
-  const [, top, bottom] = /:(\d+)(?:\/(\d+))?$/.exec(t) ?? [];
-  if (top) return bottom ? div(integer(BigInt(top)), integer(BigInt(bottom))) : integer(BigInt(top));
+  const hidden = /:(.+)$/.exec(t)?.[1];
+  if (hidden) return tileValue(hidden);
   throw new MathError(`Unknown tile ${t}`);
 }
 

@@ -23,7 +23,7 @@ export function equationSize(text: string, slot: number, stacked: boolean): Box 
   const eq = parseEquation(text);
   const rows = eq.sides.map((side, i): Box => {
     const cells = eq.cells.filter(c => c.side === side), tall = cells.some(c => !('fixed' in c) || isPicture(c.fixed));
-    return [(i ? 25 : 0) + cells.reduce((w, c) => w + 5 + (!('fixed' in c) ? slot : isPicture(c.fixed) ? 64 : Math.max(20, c.fixed.length * 14)), 0), tall ? slot : 30];
+    return [(i ? 25 : 0) + cells.reduce((w, c) => w + 5 + (!('fixed' in c) ? slot : isPicture(c.fixed) ? 64 : Math.max(20, c.fixed.replace(/:.*/, '').length * 14)), 0), tall ? slot : 30];
   });
   return stacked ? [Math.max(...rows.map(r => r[0])), rows.reduce((h, r) => h + r[1], 0) + 5 * (rows.length - 1)] : [rows.reduce((w, r) => w + r[0], 0), slot];
 }

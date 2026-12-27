@@ -3,6 +3,9 @@
 A math puzzle game prototype. Collect numbers and operators, and place them in
 equations to open doors and vaults.
 
+Play it at https://lancehalberd.github.io/equality-prototype/. Every push to `main` rebuilds and
+redeploys the site through `.github/workflows/pages.yml`.
+
 Needs Node 22.18 or newer.
 
     npm install

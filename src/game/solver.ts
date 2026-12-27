@@ -74,7 +74,7 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
 
 /**
  * With `stars`, the level only counts as finished when leaving with at least that many.
- * With `plain`, forges make nothing but whole numbers from 0 up, and x, sin x, cos x and ln x.
+ * With `plain`, forges make nothing but whole numbers from 0 up, and whole multiples of x, sin x, cos x and ln x.
  */
 export function solve(level: Level, limit = 200_000, stars = 0, plain = false): Solution {
   const ids = equationIds(level), eqs = new Map(ids.map(id => [id, equationOf(level, id)]));
@@ -145,7 +145,7 @@ export function solve(level: Level, limit = 200_000, stars = 0, plain = false): 
     let rows = fills.get(k);
     if (!rows) fills.set(k, rows = fillings(left, row, row.flatMap((_, i) => (eq.slotSides[i] === 'L' ? [i] : [])), inv, Infinity, r => {
       const v = made(eq, r), f = v && asRational(v);
-      return !v || (plain && !(f && f.d === 1n && f.n >= 0n) && !(tileKind(tileFor(v)) === 'function' && tileFor(v)[0] !== '#')) ? null : tileFor(v);
+      return !v || (plain && !(f && f.d === 1n && f.n >= 0n) && !(tileKind(tileFor(v)) === 'function' && /^([^#]|#-?\d+\*[a-z]+\^1$)/.test(tileFor(v)))) ? null : tileFor(v);
     }));
     return rows.map(full => {
       const tile = tileFor(made(eq, full)!), rest = [...s.inventory];

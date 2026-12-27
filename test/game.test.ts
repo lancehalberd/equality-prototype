@@ -217,6 +217,9 @@ test('a door for stars counts the ones already spent, and uses none up', () => {
   assert.ok(walk(l, t, 'riddle').ok);
   assert.equal(has(t).split('★').length - 1, 6);
 });
+test('levels above the first floor are more than a lesson: three stars, or as many steps', () => {
+  for (const { f, name } of TOWER_FLOORS) if (!/^tower|1$/.test(name)) for (const l of f.levels) assert.ok(mostStars(l) > 2 || solve(l, 200_000, mostStars(l)).steps!.length > 2, l.id);
+});
 test('riddles in towers have several ways out, but only one that leaves both lamps lit, using every tile', () => {
   for (const l of TOWER_FLOORS.flatMap(x => x.f.levels).filter(hasRiddles)) {
     const ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;

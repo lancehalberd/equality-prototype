@@ -4,15 +4,15 @@
  * same rules as Primary Tower. Each floor starts with a room for each idea, and mixes them later.
  *
  *   Floor 1: derivatives, integrals and determinants of numbers, with parts of them filled in. No trig yet.
- *   Floor 2: sin x and cos x, integrals from scratch, determinants of functions, and a forge that differentiates.
+ *   Floor 2: sin x and cos x, integrals from scratch, determinants of functions, and forges for both.
  *   Floor 3: eˣ and ln x, and a letter k that the player sets.
  */
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
 
-// 2x, 3x², 6x, 4x − x², cos x + 4, 2 sin x, sin x + 1 and cos² x − sin² x, each as one carved tile.
-const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', SIX_X = '#6*x^1', PARABOLA = '#4*x^1;-1*x^2';
-const COS_4 = '#1*cos^1;4', TWO_SIN = '#2*sin^1', SIN_1 = '#1*sin^1;1', COS2_SIN2 = '#1*cos^2;-1*sin^2';
+// 2x, 3x², 12x², 4x − x², cos x + 4, 2 sin x, −sin x, 2 cos x and cos x − sin x, each as one carved tile.
+const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', TWELVE_X2 = '#12*x^2', PARABOLA = '#4*x^1;-1*x^2';
+const COS_4 = '#1*cos^1;4', TWO_SIN = '#2*sin^1', LESS_SIN = '#-1*sin^1', TWO_COS = '#2*cos^1', COS_SIN = '#1*cos^1;-1*sin^1';
 
 const FIRST: LevelPlan[] = [
   {
@@ -120,13 +120,13 @@ const SECOND: LevelPlan[] = [
   {
     id: 'c2-waves', title: 'Waves',
     intro: '',
-    hint: 'The door has a few answers, and one of them uses no trig at all. The lamp needs −cos x, whose derivative is sin x.',
+    hint: 'Adding a number to a wave doesn’t change its slope, and that’s one way through the door, but you may want the number elsewhere. The derivative of cos x is −sin x.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', 'x', 'sinx', 'cosx', 'cosx', '−'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${SIN_1}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', 'sinx', 'sinx', 'cosx', 'cosx', '+', '×'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${TWO_COS}` }, { id: 'l2', eq: `d/dx( _ _ _ ) = ${COS_SIN}` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${LESS_SIN}` }],
   },
   {
     id: 'c2-trip', title: 'Round trip',
@@ -142,35 +142,35 @@ const SECOND: LevelPlan[] = [
   {
     id: 'c2-build', title: 'From scratch',
     intro: 'Now the limits and the inside are both up to you.',
-    hint: 'The area under a level line at height 3 grows by 3 for each step across.',
+    hint: 'The area under a level line is a rectangle, and that’s the way through the door. Save the x’s: x + x from 1 to 4 is one of the lamps.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '6', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 9' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '3', '4', '4', '5', '6', 'x', 'x', 'x', '+'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 8' }, { id: 'l2', eq: '∫ _ _ _ _ _ dx = 15' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = −2' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 12' }],
   },
   {
     id: 'c2-area', title: 'Under the curve',
     intro: '',
-    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump.',
+    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump, and using it saves the numbers for the lamps.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', '3', 'π', 'x', 'sinx', '^'], lamps: [{ id: 'l1', eq: '∫ _ _ _ _ _ dx = −9' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', '3', '4', 'x', 'x', 'sinx', 'π', '×'], lamps: [{ id: 'l1', eq: '∫ _ _ _ _ _ dx = −9' }, { id: 'l2', eq: '∫ _ _ _ dx = 6' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 2' }],
   },
   {
     id: 'c2-turn', title: 'Quarter turn',
-    intro: 'A determinant can have functions in it too.',
-    hint: 'A determinant is 0 when its rows match, but there’s another way to get 0 that leaves the waves alone. For the lamp, put cos x in opposite corners.',
+    intro: 'This forge makes a determinant into a single tile, and holds what it used until you bring that tile back.',
+    hint: 'cos² x + sin² x is 1, but a determinant takes away. So first forge something with a minus in it. The lamp needs a different tile from the same forge.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', 'sinx', 'sinx', 'cosx', 'cosx'], lamps: [{ id: 'l1', eq: `det( _ _ _ _ ) = ${COS2_SIN2}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', 'sinx', 'sinx', 'cosx', 'cosx'], forges: [{ id: 'f1', eq: 'det( _ _ _ _ ) = _' }], chests: [{ id: 'c1', eq: 'det( _ _ _ _ ) = 1', tiles: ['★'] }], lamps: [{ id: 'l1', eq: '∫ 0 π _ dx = 6' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ _ _ _ ) = 0' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = cosx' }],
   },
   {
     id: 'c2-finale', title: 'All at once',
@@ -217,7 +217,7 @@ const SECOND_HUB: LevelPlan = {
     { id: 'h1', a: 'waves', b: 'areas', eq: 'd/dx( _ _ ) = _' },
     { id: 'h2', a: 'areas', b: 'roof', eq: '∫ _ _ _ dx = 2' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ _ _ d/dx( _ _ _ ) dx = 12', stays: true },
-    { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 8, stays: true },
+    { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 10, stays: true },
   ],
 };
 
@@ -225,21 +225,21 @@ const THIRD: LevelPlan[] = [
   {
     id: 'c3-own', title: 'Its own slope',
     intro: '',
-    hint: 'eˣ is its own derivative. The lamp can use eˣ as well, but e has another place to go: it’s a number, so it can be a limit.',
+    hint: 'eˣ is its own derivative, and you can afford to use it on the door. e is also a number, so it can be a limit. Anything to the power 0 is 1.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', 'e', 'e', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ^ _ dx = e − 1' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', 'e', 'e', 'e', 'e', 'x', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ^ _ dx = e − 1' }, { id: 'l2', eq: `d/dx( _ ^ _ ) = ${TWO_X}` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = e ^ _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = _ ^ _' }],
   },
   {
     id: 'c3-ln', title: 'Natural log',
     intro: '',
-    hint: 'ln x has 1 ÷ x as its derivative. That’s also what to integrate from 1 to e.',
+    hint: 'ln x has 1 ÷ x as its derivative, but it’s wanted elsewhere: its area from 1 to e is exactly 1. The door can be 0 on both sides.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '1', '2', 'e', 'x', 'x', 'lnx'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ÷ _ dx = 2' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '1', '2', '2', 'e', 'e', 'x', 'x', 'lnx'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ÷ _ dx = −2' }, { id: 'l2', eq: '∫ _ _ _ dx = 1' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _ ÷ _' }],
@@ -247,24 +247,24 @@ const THIRD: LevelPlan[] = [
   {
     id: 'c3-tune', title: 'Fine tuning',
     intro: 'You decide what k is worth. The green panel sets it for the whole level, and a k is red while it has no value.',
-    hint: 'The derivative of 3x² is 6x. So what should k be?',
+    hint: 'The chest stays open, even if you change k afterwards. So it can have a k of its own.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '5'], setters: [{ id: 's1', eq: 'k:? = _', sets: 'k' }], lamps: [{ id: 'l1', eq: `d/dx( k:? × x ^ _ ) = ${SIX_X}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '5'], setters: [{ id: 's1', eq: 'k:? = _', sets: 'k' }], chests: [{ id: 'c1', eq: '∫ 0 k:? _ dx = 10', tiles: ['★'] }], lamps: [{ id: 'l1', eq: `d/dx( k:? × x ^ _ ) = ${TWELVE_X2}` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ k:? ${TWO_X} dx = 9` }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ k:? ${TWO_X} dx = 16` }],
   },
   {
     id: 'c3-flat', title: 'Falling flat',
     intro: 'A determinant of 0 squashes everything flat. Any equation can set k, as long as k can only be one number.',
-    hint: 'For the lamp, k squared has to be your two numbers multiplied together. k is either 1 or 3.',
+    hint: 'The lamp needs k squared to be your two numbers multiplied together. The chest needs a different k, so do that one first.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '1', '2', '3', '6', '9'], setters: [{ id: 's1', eq: '_ × k:? = _', sets: 'k' }], lamps: [{ id: 'l1', eq: 'det( k:? _ _ k:? ) = 0' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '1', '2', '4', '8', '9'], setters: [{ id: 's1', eq: '_ × k:? = _', sets: 'k' }], chests: [{ id: 'c1', eq: 'det( _ k:? _ k:? ) = 20', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'det( k:? _ _ k:? ) = 0' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( k:? _ 1 _ ) = 16' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( k:? _ 1 _ ) = 10' }],
   },
   {
     id: 'c3-mix', title: 'Moving limits',
@@ -322,7 +322,7 @@ const THIRD_HUB: LevelPlan = {
     { id: 'h1', a: 'growth', b: 'knobs', eq: 'd/dx( _ ^ _ ) = e ^ _' },
     { id: 'h2', a: 'knobs', b: 'roof', eq: 'det( k:? _ _ k:? ) = 0' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ 0 k:? _ _ _ dx = 8', stays: true },
-    { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 8, stays: true },
+    { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 10, stays: true },
   ],
 };
 

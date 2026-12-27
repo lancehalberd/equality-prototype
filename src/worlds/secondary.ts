@@ -120,21 +120,21 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-plans', title: 'Floor plans',
     intro: 'The gold part of a figure is what counts: here, its area. The spaces beside it are lengths, one for the height and one for the width.',
-    hint: 'A right triangle is half of a rectangle. So the triangle’s two sides multiply to 24.',
+    hint: 'A right triangle is half of a rectangle, so its two sides multiply to 24 here. Only one way through the door leaves enough for both lamps.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '6', '9'], lamps: [{ id: 'l1', eq: 'tri( _ _ ) = 12' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '3', '4', '6', '8', '9'], lamps: [{ id: 'l1', eq: 'tri( _ _ ) = 12' }, { id: 'l2', eq: 'rect( _ _ ) = 18' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'rect( _ _ ) = 18' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'rect( _ _ ) = 12' }],
   },
   {
     id: 'a2-corner', title: 'Cut corners',
     intro: '',
-    hint: 'For the door, two numbers have to multiply to 24. The lamp wants the other pair to stay free: try 16 − 9.',
+    hint: 'Which two numbers can only be used for the triangle of 18? For the lamp with two figures, try 18 − 5.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '6', '6', '8'], lamps: [{ id: 'l1', eq: 'rect( _ _ ) − tri( _ _ ) = 7' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '3', '4', '5', '6', '8', '9'], lamps: [{ id: 'l1', eq: 'rect( _ _ ) − tri( _ _ ) = 13' }, { id: 'l2', eq: 'tri( _ _ ) = 18' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'tri( _ _ ) = 12' }],
@@ -142,10 +142,10 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-circle', title: 'Full circle',
     intro: 'A circle’s area is π times its radius squared. The space is the radius.',
-    hint: 'There are three ways through the door. The lamp needs two radii whose squares are 20 apart.',
+    hint: 'Two squares that add up to 13 are 4 and 9. The other lamp is a right triangle in disguise: 3, 4 and 5 would do, but so would the same rule with a 9.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '6', '9', '36'], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = 20 × π' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '4', '5', '9', '16', '25'], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = _ × π' }, { id: 'l2', eq: 'disc( _ ) + disc( _ ) = 13 × π' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'disc( _ ) = _ × π' }],
@@ -153,13 +153,13 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-long', title: 'The long way round',
     intro: 'This figure is worth the length of its longest side, in gold.',
-    hint: 'Square the two short sides, add them, and take the square root. 5 and 12 belong together.',
+    hint: 'Square the two short sides, add them, and take the square root. 5 and 12 make 13, and one of the lamps needs them.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '2', '3', '4', '5', '8', '12'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ _' }, { id: 'l2', eq: 'hyp( _ _ ) = 13' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '5', '6', '8', '10', '12', '13'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ _' }, { id: 'l2', eq: 'hyp( _ _ ) = 13' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = 5' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = _' }],
   },
   {
     id: 'a2-square', title: 'Squaring the circle',
@@ -219,7 +219,7 @@ const SECOND_HUB: LevelPlan = {
     { id: 'h2', a: 'circles', b: 'corners', eq: 'disc( _ ) = _ × π' },
     { id: 'h3', a: 'corners', b: 'roof', eq: 'hyp( _ _ ) = 5' },
     { id: 'h4', a: 'roof', b: 'stairs', eq: 'rect( _ _ ) + tri( _ _ ) = 34', stays: true },
-    { id: 'h5', a: 'areas', b: 'riddle', eq: '', stars: 9, stays: true },
+    { id: 'h5', a: 'areas', b: 'riddle', eq: '', stars: 10, stays: true },
   ],
 };
 

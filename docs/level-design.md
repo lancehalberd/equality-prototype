@@ -1,0 +1,46 @@
+# What makes a good level
+
+These are preferences, not rules. The rules that every tower must keep are in the [README](../README.md#floors),
+and the tests check them. Read this before making or changing a level, and add to it when a playtest teaches something new.
+
+## A level is a puzzle, not an example
+
+- Teaching something is fine, but there has to be a challenge beyond the equations that teach it.
+- Give the player real decisions. Most equations should have more than one answer, and the equations should compete for the
+  same tiles, so that the first way out you find often costs you a star.
+- Mixing subjects isn't enough to make a level. Each one needs a reason to be there. A determinant that builds the line you
+  then integrate has a job. One that only sits next to an integral feels forced.
+- One answer for each equation can still work, when the challenge is the order: closing a door behind you, using a forge twice, or
+  setting x to one value for a chest and another for the door.
+- Leaving with one star should be easy. Each further star should take a better plan.
+
+Good examples: Rotation chest (`c2-turn`), where the forge is needed twice and the door wants the same tiles,
+and Change of mind (`a3-swap`), where no single x is right for everything.
+
+## Don't repeat a puzzle
+
+- No two puzzles should be identical.
+- The same equation can come back if the tiles you have for it are different in an interesting way. It can even come back with the
+  same tiles if the limits on them are different enough, such as free tiles in one level and tiles that have to come out of
+  a forge in another.
+- Using a different equation is usually the easiest fix.
+- This matters most for equations with some detail to them, such as a derivative, an integral or a very large sum. Those are
+  remembered. Nobody notices a second `_ _ _ = 8`.
+- Hub doors count too. A door that repeats an equation from one of its own levels is easy to notice.
+
+## Smaller things
+
+- No obvious extra steps. If only one thing can be done next and it takes no thought, cut it.
+- Don't give an equation more spaces than it needs, unless the extra ones serve the puzzle. On a door or lamp, a longer answer can
+  tie up tiles. On a chest it can't, because chests give their tiles back.
+- Start each new idea gently, in an area of its own, and combine ideas later on. For integrals that meant filling in only the
+  limits, then only the inside, and then the whole thing.
+- Skip an introduction that says nothing the player needs.
+
+## Checking
+
+    npm run review -- calculus
+
+counts the answers to each equation and the steps for each number of stars, points out levels with few choices and a short plan, and
+lists memorable equations that are used more than once. Treat what it finds as a reason to look again, not as a fault.
+`npm run solve -- c2-turn` prints a level's shortest solutions.

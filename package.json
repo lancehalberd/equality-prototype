@@ -9,7 +9,8 @@
     "check": "tsc",
     "test": "node --test test/*.test.ts",
     "solve": "node scripts/solve.ts",
-    "find": "node scripts/find.ts"
+    "find": "node scripts/find.ts",
+    "review": "node scripts/review.ts"
   },
   "engines": {
     "node": ">=22.18"

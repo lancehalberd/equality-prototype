@@ -33,6 +33,8 @@ Needs Node 22.18 or newer.
 
 ## Writing a level
 
+What makes a level good is in [docs/level-design.md](docs/level-design.md). This is about how to write one down.
+
 Equations are text, one token per space:
 
     _ _ 3 = 21                 two blanks, then a carved 3
@@ -155,7 +157,7 @@ would only act as one.
 
 fills the `refill` template with random tiles for 30 seconds (seed 2), solves every result, and
 prints the best few: long shortest solution, nothing unused, few spare tiles, one way to finish.
-It finds candidates. Choosing the ones that teach something is still up to you.
+It finds candidates. Choosing the good ones is still up to you: see [docs/level-design.md](docs/level-design.md), and `npm run review`.
 
 ## Words for agents and screen readers
 

@@ -350,5 +350,5 @@ test('arrivals account for every tile gained, and say where it came from', () =>
 test('levels with a variable have no decimals, and the others keep them', () => {
   const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
   assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-inside',
-    'c2-hub', 'c2-waves', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
+    'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
 });

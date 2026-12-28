@@ -4,7 +4,7 @@
  * same rules as Primary Tower. Each floor starts with a room for each idea, and mixes them later.
  *
  *   Floor 1: derivatives, integrals and determinants of numbers, with parts of them filled in. No trig yet.
- *   Floor 2: sin x and cos x, integrals from scratch, determinants of functions, and forges for both.
+ *   Floor 2: sin and cos, of x and of angles, integrals from scratch, determinants of functions, and forges for both.
  *   Floor 3: eˣ and ln x, and a letter k that the player sets.
  */
 import { arrange, type LevelPlan } from '../game/layout.ts';
@@ -118,6 +118,17 @@ const FIRST_HUB: LevelPlan = {
 
 const SECOND: LevelPlan[] = [
   {
+    id: 'c2-angles', title: 'Special angles',
+    intro: 'Here the spaces are inside the sine and cosine. Angles are in radians, so π is half a turn.',
+    hint: 'The cosine of π ÷ 6 is √3 ÷ 2, and that takes both ÷ tiles. So look for an angle to use in the door that doesn’t need one.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['0', '2', '3', '6', '6', 'π', 'π', '÷', '÷', '√'], chests: [{ id: 'c1', eq: 'sin( _ _ _ ) = cos( _ _ _ )', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'cos( _ _ _ ) = _ _ ÷ _' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ × sin( _ _ _ ) = _' }],
+  },
+  {
     id: 'c2-waves', title: 'Waves',
     intro: '',
     hint: 'Adding a number to a wave doesn’t change its slope, and that’s one way through the door, but you may want the number elsewhere. The derivative of cos x is −sin x.',
@@ -127,6 +138,17 @@ const SECOND: LevelPlan[] = [
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${LESS_SIN}` }],
+  },
+  {
+    id: 'c2-half', title: 'Half a turn',
+    intro: '',
+    hint: 'A cosine of an angle is only a number, so the door wants something with a constant slope. Which slopes can you make without a ÷?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '6', 'x', 'π', 'π', '÷', '÷', '−'], chests: [{ id: 'c1', eq: 'cos( _ _ _ ) × _ = 3', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'sin( _ _ _ ) = _ ÷ _' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ _ _ ) = cos( _ _ _ )' }],
   },
   {
     id: 'c2-trip', title: 'Round trip',
@@ -207,17 +229,17 @@ const SECOND_HUB: LevelPlan = {
   hint: 'sin x has an area of 2 under its first hump, or −2 going backwards, but there are plainer ways. The stairs want two squares that are 12 apart.',
   start: 'waves',
   rooms: [
-    { id: 'waves', name: 'Trig', cell: [0, 1], tiles: ['x', 'sinx', 'cosx'], portals: ['c2-waves', 'c2-trip'], starChests: [{ id: 'k1', stars: 2, tiles: ['−'] }, { id: 'k2', stars: 2, tiles: ['sinx'] }] },
+    { id: 'waves', name: 'Trig', cell: [0, 1], tiles: ['x', 'sinx', 'cosx'], portals: ['c2-angles', 'c2-waves', 'c2-half', 'c2-trip'], starChests: [{ id: 'k1', stars: 2, tiles: ['−'] }, { id: 'k2', stars: 3, tiles: ['sinx'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c2-dials'], bonus: true, glass: true },
-    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '4'], portals: ['c2-build', 'c2-area'], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['π'] }] },
-    { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['^'], portals: ['c2-turn', 'c2-finale'], starChests: [{ id: 'k5', stars: 2, tiles: ['×'] }, { id: 'k6', stars: 2, tiles: ['2'] }] },
+    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '4'], portals: ['c2-build', 'c2-area'], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 2, tiles: ['π'] }] },
+    { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['^'], portals: ['c2-turn', 'c2-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['×'] }, { id: 'k6', stars: 2, tiles: ['2'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [
     { id: 'h1', a: 'waves', b: 'areas', eq: 'd/dx( _ _ ) = _' },
     { id: 'h2', a: 'areas', b: 'roof', eq: '∫ _ _ _ dx = −2' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ _ _ d/dx( _ _ _ ) dx = 12', stays: true },
-    { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 10, stays: true },
+    { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 13, stays: true },
   ],
 };
 

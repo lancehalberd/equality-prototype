@@ -375,7 +375,7 @@ const RULES = `<h2>Rules</h2><ul>
 <li>Decimals, at the top, shows what each side is worth right now. Levels with a variable, such as x, don’t have it.</li>
 <li>Brackets first, then √ and ^, then × and ÷, then + and −. A minus sign can only lead at the start or just inside brackets. Everything is exact.</li>
 <li>x is a tile too, and so are sin x and cos x. An equation with x in it has to be true for every x.</li>
-<li>d/dx( ) takes the derivative of what’s inside. ∫ takes the area under it, from the lower limit to the upper one. The spaces for limits, and the ones in a determinant, take one number each and can’t be left blank.</li>
+<li>d/dx( ) takes the derivative of what’s inside. ∫ takes the area under it, from the lower limit to the upper one. sin( ) and cos( ) take an angle in radians: π is half a turn. The spaces for limits, and the ones in a determinant, take one number each and can’t be left blank.</li>
 <li>&lt; means less than, and &gt; means more than. In 3 &lt; _ &lt; 4, the middle must be between 3 and 4, and not equal to either.</li>
 <li>A lamp holds a star. It counts if the lamp is still lit when you finish, so its tiles have to stay there. You keep the most stars you’ve taken out of a level at once.</li>
 <li>A green panel decides what a letter is worth, and changes it all over the level at once. The letter is red while it has no value, or could be more than one number.</li>

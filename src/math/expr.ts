@@ -1,5 +1,5 @@
 /** Reads a row of tiles as one side of an equation and works out its value. */
-import { type Value, MathError, derivative, integral, isFunction, format, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant, rational, asRational, encode, decode, equal } from './value.ts';
+import { type Value, MathError, derivative, integral, isFunction, format, add, sub, mul, div, pow, sqrt, neg, factorial, integer, constant, rational, trig, asRational, encode, decode, equal } from './value.ts';
 import { frac } from './frac.ts';
 
 /**
@@ -24,11 +24,14 @@ const FUNCTIONS: Record<string, 'x' | 'sin' | 'cos' | 'ln'> = { x: 'x', sinx: 's
 /**
  * Carved frames. "d/dx( … )" is a derivative. "∫ a b … dx" is an integral from a to b. "det( a b c d )" is
  * a determinant, row by row. The limits and entries are one tile each: see `entry` in equation.ts.
+ * "sin( … )" and "cos( … )" take an angle in radians, or x on its own.
  * Figures work the same way: "rect( w h )", "tri( w h )" and "disc( r )" are the area of a rectangle, a right
  * triangle and a circle, and "hyp( a b )" is the length of a right triangle's longest side.
  */
 export const ENTRIES: Record<string, number> = { '∫': 2, 'det(': 4, 'rect(': 2, 'tri(': 2, 'hyp(': 2, 'disc(': 1 };
-export const FRAMES = [...Object.keys(ENTRIES), 'd/dx(', 'dx'];
+/** Frames that hold a whole expression and end at the matching ")". */
+export const WRAPS = ['d/dx(', 'sin(', 'cos('];
+export const FRAMES = [...Object.keys(ENTRIES), ...WRAPS, 'dx'];
 /** Whether a tile is a letter that the player sets. */
 export const isSettable = (t: Tile) => /^[a-z]:\?$/.test(t);
 /** Stands for a limit or an entry that hasn't been filled in. */
@@ -120,7 +123,7 @@ export function evaluate(tiles: readonly Tile[]): Value {
       i++;
       return v;
     }
-    if (t === 'd/dx(') { i++; const v = sum(); close(')'); return derivative(v); }
+    if (t && WRAPS.includes(t)) { i++; const v = sum(); close(')'); return t === 'd/dx(' ? derivative(v) : trig(t === 'sin(' ? 'sin' : 'cos', v); }
     if (t === '∫') { i++; const from = entry(), to = entry(), v = sum(); close('dx'); return integral(from, to, v); }
     if (t === 'det(') { i++; const [a, b, c, d] = [entry(), entry(), entry(), entry()]; close(')'); return sub(mul(a, d), mul(b, c)); }
     if (t && t in ENTRIES) {

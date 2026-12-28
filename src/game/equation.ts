@@ -1,4 +1,4 @@
-import { ENTRIES, evaluate, FRAMES, isSettable, MISSING, tileFor, tileKind, type Tile } from '../math/expr.ts';
+import { ENTRIES, evaluate, FRAMES, isSettable, MISSING, WRAPS, tileFor, tileKind, type Tile } from '../math/expr.ts';
 import { equal, format, less, MathError, rootOf, sub, type Value } from '../math/value.ts';
 
 /** Left, right, and the middle of a pinch such as "3 < _ _ _ < 4". */
@@ -91,7 +91,7 @@ export function check(eq: Equation, slots: readonly (Tile | null)[], set = NONE)
 export function solveFor(eq: Equation, slots: readonly (Tile | null)[], letter: string, set: Settings = NONE): Tile | null {
   // The letter becomes the x of value.ts, which can be moved around like any other number. So no other function can be there.
   const others = [...eq.cells.flatMap(c => ('fixed' in c ? c.fixed : [])), ...slots.flatMap(t => t ?? [])];
-  if (others.some(t => tileKind(t) === 'function' || t === '∫' || t === 'd/dx(')) return null;
+  if (others.some(t => tileKind(t) === 'function' || t === '∫' || WRAPS.includes(t))) return null;
   const own = `${letter}:?`, sides = eq.sides.map(w => readSide(eq, slots, w, { ...set, [own]: 'x' }));
   if (eq.relations.join() !== '=' || sides.some(x => !x.value)) return null;
   try {

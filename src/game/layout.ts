@@ -19,7 +19,7 @@ type Box = [w: number, h: number];
  * The space an equation takes, on one line or stacked. Stacked, each side has a row of its own, with
  * the sign at the start of the next: "_ _ _" over "= 10". A row with nothing to fill in is shorter.
  */
-const carved = (t: Tile) => (isPicture(t) ? 64 : t === 'd/dx(' ? 52 : t === 'dx' ? 30 : t === '∫' ? 30 : t === 'det(' ? 8 : t === 'disc(' ? 52 : t in ENTRIES ? 58 : tileKind(t) === 'function' ? Math.max(20, written(t).length * 12) : Math.max(20, t.replace(/:.*/, '').length * 14));
+const carved = (t: Tile) => (isPicture(t) ? 64 : t === 'd/dx(' || t === 'sin(' || t === 'cos(' ? 52 : t === 'dx' ? 30 : t === '∫' ? 30 : t === 'det(' ? 8 : t === 'disc(' ? 52 : t in ENTRIES ? 58 : tileKind(t) === 'function' ? Math.max(20, written(t).length * 12) : Math.max(20, t.replace(/:.*/, '').length * 14));
 export function equationSize(text: string, slot: number, stacked: boolean): Box {
   const eq = parseEquation(text);
   const rows = eq.sides.map((side, i): Box => {

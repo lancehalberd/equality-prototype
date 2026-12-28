@@ -3,7 +3,7 @@
  * One step is a whole action: fill an equation, or empty a door or one side of a vault.
  * Walking is free, so positions joined by open doors count as the same place.
  */
-import { ENTRIES, isHidden, isSettable, STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
+import { ENTRIES, WRAPS, isHidden, isSettable, STAR, tileFor, tileKind, type Tile } from '../math/expr.ts';
 import { asRational } from '../math/value.ts';
 import type { Level } from './types.ts';
 import { check, parseEquation, settable, solveFor, type Equation, type Settings, type Side } from './equation.ts';
@@ -50,7 +50,7 @@ function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: read
         if (tileKind(t) !== 'operator') { const more = !!cells[n + 1]?.entry, inside = !more && isIntegral(n); rec(n + 1, more || inside, depth, inside); }
         return;
       }
-      if (t in ENTRIES || t === 'd/dx(') { if (wantsNumber) rec(n + 1, true, depth + 1, true); return; }
+      if (t in ENTRIES || WRAPS.includes(t)) { if (wantsNumber) rec(n + 1, true, depth + 1, true); return; }
       if (t === 'dx') t = ')';
       if (wantsNumber) {
         if (t === '(') rec(n + 1, true, depth + 1, true);

@@ -56,3 +56,10 @@ test('limits and entries can’t be left blank, but other spaces can', () => {
   assert.ok(!check(area, [null, '0', '3', null, '2']).solved);
   assert.ok(!check(det, ['1', '2', null, null]).solved && check(det, ['2', '1', '4', '3']).solved);
 });
+
+test('sine and cosine take an angle, exactly where it is a well-known one', () => {
+  for (const [a, b] of [['sin( π ÷ 6 )', '1 ÷ 2'], ['sin( π ÷ 3 )', '√ 3 ÷ 2'], ['cos( π ÷ 4 )', '√ 2 ÷ 2'], ['cos( π )', '−1'], ['cos( 3 × π ÷ 2 )', '0'], ['sin( − π ÷ 6 )', '−1 ÷ 2'],
+    ['cos( 2 × π ÷ 3 )', '−1 ÷ 2'], ['sin( cos( π ÷ 2 ) )', '0'], ['sin( x )', 'sinx'], ['d/dx( cos( x ) )', '− sinx'], ['sin( π ÷ 6 ) ^ 2 + cos( π ÷ 6 ) ^ 2', '1']] as const) same(a, b);
+  assert.notEqual(value('sin( 3 )').num, 0);
+  for (const text of ['sin( )', 'cos( 2 × x )', 'sin( π', 'sin( cosx )', '2 sin( π )']) assert.throws(() => value(text), MathError, text);
+});

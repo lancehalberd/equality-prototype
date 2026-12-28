@@ -94,6 +94,7 @@ function framed(list: Cell[], html: string[]): string {
     else if (sign === 'det(') { out += `<span class="det" role="group" aria-label="determinant">${html.slice(i + 1, i + 5).join('')}</span>`; i += 5; }
     else if (sign in FIGURES) { const n = ENTRIES[sign]!, { say, draw } = FIGURES[sign]!; out += `<span class="fig ${n > 1 ? '' : 'line'}" role="group" aria-label="${say}">${draw}${html.slice(i + 1, i + 1 + n).reverse().join('')}</span>`; i += n + 1; }
     else if (sign === 'd/dx(' && ++open) out += '<span class="fix ddx" role="img" aria-label="derivative of"><b>d</b><b>d<i>x</i></b></span><span class="fix paren">(</span>';
+    else if ((sign === 'sin(' || sign === 'cos(') && ++open) out += `<span class="fix trig">${sign.slice(0, 3)}</span><span class="fix paren">(</span>`;
     else if (sign === ')' && open) { open--; out += '<span class="fix paren">)</span>'; }
     else if (sign === 'dx') out += '<span class="fix dx">d<i>x</i></span>';
     else out += html[i];

@@ -353,6 +353,13 @@ function sine(p: Value): Value {
   }
   return approx(Math.sin(p.num));
 }
+const cosine = (p: Value) => sine(add(p, div(constant('π'), integer(2))));
+/** sin or cos of an angle in radians. A function of x can only go inside if it's x itself. */
+export function trig(f: 'sin' | 'cos', p: Value): Value {
+  if (!isFunction(p)) return f === 'sin' ? sine(p) : cosine(p);
+  if (equal(p, constant('x'))) return constant(f);
+  throw new MathError(`${f} of that is too hard to work out here`);
+}
 function logarithm(p: Value): Value {
   if (p.num <= 0) throw new MathError('That has no real value');
   const t = only(p);
@@ -365,7 +372,7 @@ function valueAt(f: Value, p: Value): Value {
   for (const t of f.terms!.values()) {
     let r = term(t.c, new Map(t.p.filter(([b]) => !(b in FUNCTIONS))));
     for (const [b, e] of t.p) if (b in FUNCTIONS) {
-      const base = b === 'x' ? p : b === 'sin' ? sine(p) : b === 'cos' ? sine(add(p, div(constant('π'), integer(2)))) : b === 'ln' ? logarithm(p) : pow(constant('e'), p);
+      const base = b === 'x' ? p : b === 'sin' ? sine(p) : b === 'cos' ? cosine(p) : b === 'ln' ? logarithm(p) : pow(constant('e'), p);
       r = mul(r, pow(base, rational(e)));
     }
     sum = add(sum, r);

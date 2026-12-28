@@ -123,6 +123,7 @@ products of powers of these are exact; something like 1 ÷ (1 + x) is refused.
 Carved frames work on what's inside them:
 
     d/dx( _ _ _ ) = #2*x^1         a derivative
+    sin( _ _ _ ) = 1 ÷ 2           the sine of an angle in radians, or cos( _ ); π ÷ 6 and the like are exact
     ∫ _ _ _ _ _ dx = 9             an integral. The first two are the lower and upper limits
     det( _ _ _ _ ) = 6             a 2 by 2 determinant, row by row
     rect( _ _ ) tri( _ _ )         the area of a rectangle or right triangle, from its height and width

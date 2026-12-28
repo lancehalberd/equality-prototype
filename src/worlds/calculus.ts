@@ -10,9 +10,9 @@
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
 
-// 2x, 3x², 12x², 4x − x², cos x + 4, 2 sin x, −sin x, 2 cos x and cos x − sin x, each as one carved tile.
-const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', TWELVE_X2 = '#12*x^2', PARABOLA = '#4*x^1;-1*x^2';
-const COS_4 = '#1*cos^1;4', TWO_SIN = '#2*sin^1', LESS_SIN = '#-1*sin^1', TWO_COS = '#2*cos^1', COS_SIN = '#1*cos^1;-1*sin^1';
+// 2x, 3x², 12x², 3 cos x, 2 sin x, −sin x, 2 cos x and cos x − sin x, each as one carved tile.
+const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', TWELVE_X2 = '#12*x^2', THREE_COS = '#3*cos^1';
+const TWO_SIN = '#2*sin^1', LESS_SIN = '#-1*sin^1', TWO_COS = '#2*cos^1', COS_SIN = '#1*cos^1;-1*sin^1';
 
 const FIRST: LevelPlan[] = [
   {
@@ -102,14 +102,14 @@ const FIRST_HUB: LevelPlan = {
   hint: 'The integral of a derivative gives back what you started with: its value at the top limit, minus its value at the bottom one. The last door can be done without a power.',
   start: 'slopes',
   rooms: [
-    { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '2', '^'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['×'] }] },
+    { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '2', '×'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c1-graphs'], bonus: true, glass: true },
     { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '5'], portals: ['c1-range', 'c1-inside'], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 1, tiles: ['2'] }] },
     { id: 'grids', name: 'Matrices', cell: [1, 0], tiles: ['+', 'x'], portals: ['c1-corners', 'c1-det'], starChests: [{ id: 'k5', stars: 2, tiles: ['3'] }, { id: 'k6', stars: 1, tiles: ['1'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [
-    { id: 'h1', a: 'slopes', b: 'areas', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
+    { id: 'h1', a: 'slopes', b: 'areas', eq: 'd/dx( _ _ _ ) = 2' },
     { id: 'h2', a: 'areas', b: 'grids', eq: '∫ _ _ _ dx = 10' },
     { id: 'h3', a: 'grids', b: 'stairs', eq: '∫ 0 _ d/dx( _ _ _ ) dx = 8', stays: true },
     { id: 'h4', a: 'slopes', b: 'riddle', eq: '', stars: 7, stays: true },
@@ -174,17 +174,17 @@ const SECOND: LevelPlan[] = [
   },
   {
     id: 'c2-finale', title: 'All at once',
-    intro: 'Derivatives, areas and a determinant, all after the same tiles.',
-    hint: 'The door between the rooms can be opened with x × x as well as x ^ 2. For the lamp, count backwards from 3.',
+    intro: '',
+    hint: 'With x in one corner, a determinant makes a line, and you can choose its slope and where it starts. The last door doesn’t need x at all.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 1], tiles: ['x', 'x', 'x', '2', '4', '^', '+'] },
-      { id: 'b', cell: [1, 1], tiles: ['0', '3', 'sinx', '×'], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −6' }], chests: [{ id: 'c1', eq: `d/dx( _ _ _ _ _ ) = ${COS_4}`, tiles: ['★'] }] },
+      { id: 'a', cell: [0, 1], tiles: ['0', '1', '3', '4', 'x', 'sinx', '×'] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '3', 'cosx'], lamps: [{ id: 'l1', eq: '∫ 0 _ det( _ _ _ _ ) dx = 8' }], chests: [{ id: 'c1', eq: 'd/dx( det( _ _ _ _ ) ) = −3', tiles: ['★'] }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
-      { id: 'd2', a: 'a', b: 'x', eq: `det( _ _ _ _ ) = ${PARABOLA}` },
+      { id: 'd1', a: 'a', b: 'b', eq: `d/dx( _ _ _ ) = ${THREE_COS}` },
+      { id: 'd2', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 6' },
     ],
   },
   {
@@ -204,7 +204,7 @@ const SECOND: LevelPlan[] = [
 const SECOND_HUB: LevelPlan = {
   id: 'c2-hub', title: 'Floor 2',
   intro: 'Sines and cosines, then whole integrals, and then everything together.',
-  hint: 'sin x has an area of 2 under its first hump, but there are plainer ways to make 2. The stairs want two squares that are 12 apart.',
+  hint: 'sin x has an area of 2 under its first hump, or −2 going backwards, but there are plainer ways. The stairs want two squares that are 12 apart.',
   start: 'waves',
   rooms: [
     { id: 'waves', name: 'Trig', cell: [0, 1], tiles: ['x', 'sinx', 'cosx'], portals: ['c2-waves', 'c2-trip'], starChests: [{ id: 'k1', stars: 2, tiles: ['−'] }, { id: 'k2', stars: 2, tiles: ['sinx'] }] },
@@ -215,7 +215,7 @@ const SECOND_HUB: LevelPlan = {
   ],
   doors: [
     { id: 'h1', a: 'waves', b: 'areas', eq: 'd/dx( _ _ ) = _' },
-    { id: 'h2', a: 'areas', b: 'roof', eq: '∫ _ _ _ dx = 2' },
+    { id: 'h2', a: 'areas', b: 'roof', eq: '∫ _ _ _ dx = −2' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ _ _ d/dx( _ _ _ ) dx = 12', stays: true },
     { id: 'h4', a: 'waves', b: 'riddle', eq: '', stars: 10, stays: true },
   ],
@@ -280,16 +280,16 @@ const THIRD: LevelPlan[] = [
   {
     id: 'c3-finale', title: 'Everything moves',
     intro: '',
-    hint: 'k has to be 2 to get inside. For the lamp it has to be 4, and then the first door shuts, so finish in the other room first.',
+    hint: 'No single k is right for everything, so ask what each equation needs k to be. The first door can be opened with more than one k, and the last one can too.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 1], tiles: ['2', '3', '5', 'x', 'x', '^'], setters: [{ id: 's1', eq: 'det( 3 k:? _ _ ) = 5', sets: 'k' }] },
-      { id: 'b', cell: [1, 1], tiles: ['1', 'e', 'e', 'x'], lamps: [{ id: 'l1', eq: '∫ 0 k:? _ dx = 8' }], chests: [{ id: 'c1', eq: 'd/dx( _ ^ _ ) = _ ^ _', tiles: ['★'] }] },
+      { id: 'a', cell: [0, 1], tiles: ['1', '2', '4', '6', 'x'], setters: [{ id: 's1', eq: 'det( 1 k:? _ _ ) = 2', sets: 'k' }] },
+      { id: 'b', cell: [1, 1], tiles: ['3', '3', 'x'], lamps: [{ id: 'l1', eq: 'det( k:? _ _ k:? ) = 10' }], chests: [{ id: 'c1', eq: '∫ 0 k:? _ dx = 2', tiles: ['★'] }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: 'k:? × _ = 10' },
-      { id: 'd2', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${TWO_X}` },
+      { id: 'd1', a: 'a', b: 'b', eq: '∫ 0 k:? _ dx = 4' },
+      { id: 'd2', a: 'a', b: 'x', eq: 'd/dx( _ × _ ) = k:?' },
     ],
   },
   {
@@ -320,7 +320,7 @@ const THIRD_HUB: LevelPlan = {
   ],
   doors: [
     { id: 'h1', a: 'growth', b: 'knobs', eq: 'd/dx( _ ^ _ ) = e ^ _' },
-    { id: 'h2', a: 'knobs', b: 'roof', eq: 'det( k:? _ _ k:? ) = 0' },
+    { id: 'h2', a: 'knobs', b: 'roof', eq: 'det( k:? _ _ k:? ) = 1' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ 0 k:? _ _ _ dx = 8', stays: true },
     { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 10, stays: true },
   ],

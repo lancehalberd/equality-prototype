@@ -153,21 +153,21 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-long', title: 'The long way round',
     intro: 'This figure is worth the length of its longest side, in gold.',
-    hint: 'Square the two short sides, add them, and take the square root. 5 and 12 make 13, and one of the lamps needs them.',
+    hint: 'Square the two short sides and add them. 65 is 1 + 64 or 16 + 49, and the others can be split in two ways as well. Which split leaves enough for everything?',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '5', '6', '8', '10', '12', '13'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ _' }, { id: 'l2', eq: 'hyp( _ _ ) = 13' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '4', '6', '7', '7', '8', '9'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ 50' }, { id: 'l2', eq: 'hyp( _ _ ) = √ 85' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = √ 65' }],
   },
   {
     id: 'a2-square', title: 'Squaring the circle',
     intro: 'A length doesn’t have to be a whole number.',
-    hint: 'One side of the rectangle can be π. Two short sides of 2 and 3 give a length whose square is 13.',
+    hint: 'One side of the door’s rectangle can be π. The vault keeps its value while you trade one side for the other, so you can swap your numbers for the ones inside. For the lamp, √ 8 is a length too.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '2', '3', '4', '9', '13', 'π', '√'], chests: [{ id: 'c1', eq: 'tri( _ _ ) = 6', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = _ _' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '4', '13', '16', '16', 'π', '√'], vaults: [{ id: 'v1', eq: 'rect( [8] [2] ) = tri( _ _ )' }], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = _ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'disc( _ ) = rect( _ _ )' }],

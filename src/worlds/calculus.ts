@@ -162,7 +162,7 @@ const SECOND: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 2' }],
   },
   {
-    id: 'c2-turn', title: 'Quarter turn',
+    id: 'c2-turn', title: 'Rotation chest',
     intro: 'This forge makes a determinant into a single tile, and holds what it used until you bring that tile back.',
     hint: 'cos² x + sin² x is 1, but a determinant takes away. So first forge something with a minus in it. The lamp needs a different tile from the same forge.',
     start: 'a',

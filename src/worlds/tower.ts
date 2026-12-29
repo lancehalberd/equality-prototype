@@ -30,10 +30,10 @@ const FIRST: LevelPlan[] = [
   {
     id: 't1-chest', title: 'Worth opening',
     intro: 'A chest only needs solving once. You get your tiles back, and whatever is inside.',
-    hint: 'The lamp needs the two biggest numbers, so the door has to do without them.',
+    hint: 'There are two pairs that make 12. Pick the numbers for the door so that one of those pairs is still whole.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['3', '7', '5', '−'], chests: [{ id: 'c1', eq: '_ _ _ = 4', tiles: ['1', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 12' }] },
+      { id: 'a', cell: [0, 0], tiles: ['3', '5', '7', '9', '−'], chests: [{ id: 'c1', eq: '_ _ _ = 4', tiles: ['1', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 12' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 2' }],
@@ -54,14 +54,14 @@ const FIRST: LevelPlan[] = [
     ],
   },
   {
-    id: 't1-legs', title: 'Menagerie', intro: 'A riddle, if you want one. The wall shows you how to read the pictures. Getting out is easy, but lighting both lamps takes every tile.', hint: '',
+    id: 't1-sides', title: 'Gallery', intro: 'A riddle, if you want one. The wall shows you how to read the pictures, and some of them are tiles. Getting out is easy, but lighting both lamps takes every tile.', hint: '',
     start: 'a',
-    // Both lamps: 9 − 1, 5 − 3 and 7 + 7. The only + has to go to the biggest number.
+    // Many ways out, fewer with one lamp lit, and only one with both, which takes every tile: 2 + 4, 5 + 3 and 9 − 6.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['1', '3', '5', '7', '7', '9', '+', '−', '−'], lamps: [{ id: 'l1', eq: 'bird:2 + snake:0 = _ _ _' }, { id: 'l2', eq: 'spider:8 + ant:6 = _ _ _' }] },
+      { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['2', '9', '+', '+', '−', 'triangle:3', 'square:4', 'pentagon:5', 'hexagon:6'], lamps: [{ id: 'l1', eq: 'octagon:8 = _ _ _' }, { id: 'l2', eq: '_ _ _ = 3' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'dog:4 + dog:4 = _ _ _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'triangle:3 + triangle:3 = _ _ _' }],
   },
 ];
 
@@ -72,7 +72,7 @@ const FIRST_HUB: LevelPlan = {
   start: 'hall',
   rooms: [
     { id: 'hall', name: 'Hall', cell: [0, 1], tiles: ['6', '8', '−'], portals: ['t1-lamp', 't1-chest'], starChests: [{ id: 'k1', stars: 2, tiles: ['3'] }] },
-    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t1-legs'], bonus: true, glass: true },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t1-sides'], bonus: true, glass: true },
     { id: 'garden', name: 'Garden', cell: [1, 1], tiles: ['8', '+', '+'], portals: ['t1-shut'], starChests: [{ id: 'k2', stars: 2, tiles: ['7'] }, { id: 'k3', stars: 1, tiles: ['1'] }] },
     { id: 'stairs', cell: [1, 0], goal: true },
   ],
@@ -88,13 +88,13 @@ const SECOND: LevelPlan[] = [
   {
     id: 't2-brackets', title: 'Brackets',
     intro: '× is worked out before + and −, unless there are brackets. Brackets are tiles too, and you need one of each.',
-    hint: 'The chest doesn’t need the brackets. The door does, and the lamp wants the bigger product.',
+    hint: '48 is 16 × 3, so the door wants the × for itself if you’re after both stars. What else makes 10?',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['4', '6', '6', '3', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 22', tiles: ['4', '×'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 24' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '5', '5', '7', '9', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 19', tiles: ['3', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 10' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 36' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 48' }],
   },
   reuse('s-borrow', 't2-borrow', { intro: 'A vault holds tiles on one side. Make both sides equal and you can take from either, but only from one side at a time.' }),
   {
@@ -110,14 +110,14 @@ const SECOND: LevelPlan[] = [
   },
   reuse('s-full', 't2-full'),
   {
-    id: 't2-sides', title: 'Gallery', intro: 'A riddle, if you want one. Some of these pictures are tiles. There are enough for everything here, but only just.', hint: '',
+    id: 't2-legs', title: 'Menagerie', intro: 'A riddle, if you want one. There are enough tiles for everything here, but only just.', hint: '',
     start: 'a',
-    // Many ways out, fewer with one lamp lit, and only one with both, which takes every tile: 5 + 1, 4 × 2 and 3 × 6.
+    // Both lamps: 1 + 7, 9 − 3 and 6 × 8. The 6 and the 8 are tempting on their own.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['triangle:3 = 3', 'square:4 + triangle:3 = 7'], tiles: ['1', '2', '+', '×', 'triangle:3', 'square:4', 'pentagon:5', 'hexagon:6'], lamps: [{ id: 'l1', eq: 'octagon:8 = _ _ _' }, { id: 'l2', eq: '_ × _ = 18' }] },
+      { id: 'a', cell: [0, 0], clues: ['dog:4 = 4', 'dog:4 + bird:2 = 6'], tiles: ['1', '3', '6', '7', '8', '9', '+', '−', '×'], lamps: [{ id: 'l1', eq: 'ant:6 + snake:0 = _ _ _' }, { id: 'l2', eq: 'spider:8 × ant:6 = _ _ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'triangle:3 + triangle:3 = _ _ _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'dog:4 + dog:4 = _ _ _' }],
   },
 ];
 
@@ -128,7 +128,7 @@ const SECOND_HUB: LevelPlan = {
   start: 'court',
   rooms: [
     { id: 'court', name: 'Court', cell: [0, 1], tiles: ['2', '3', '×'], portals: ['t2-lamp', 't2-brackets', 't2-borrow'], starChests: [{ id: 'k1', stars: 2, tiles: ['8'] }, { id: 'k2', stars: 1, tiles: ['+'] }] },
-    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t2-sides'], bonus: true, glass: true },
+    { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t2-legs'], bonus: true, glass: true },
     { id: 'kiln', name: 'Kiln', cell: [1, 1], tiles: ['−'], portals: ['t2-refill', 't2-full'], vaults: [{ id: 'v1', eq: '[12] [−] [6] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 3, tiles: ['6'] }] },
     { id: 'stairs', cell: [1, 0], goal: true },
   ],
@@ -141,7 +141,17 @@ const SECOND_HUB: LevelPlan = {
 
 const THIRD: LevelPlan[] = [
   reuse('s-share', 't3-share'),
-  reuse('s-between', 't3-between', { intro: '2 < _ < 3 means more than 2 and less than 3. No whole number fits, so you’ll need to divide.' }),
+  {
+    id: 't3-between', title: 'Dim lights',
+    intro: '2 < _ < 3 means more than 2 and less than 3. No whole number fits, so you’ll need to divide.',
+    hint: 'The door can do without a ÷. The lamp between 2 and 3 has two answers, and each takes something the door might want.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['3', '3', '4', '6', '8', '9', '−', '÷', '÷'], lamps: [{ id: 'l1', eq: '2 < _ _ _ < 3' }, { id: 'l2', eq: '0 < _ _ _ < 1' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 2' }],
+  },
   reuse('s-shut', 't3-shut'),
   {
     id: 't3-forge', title: 'Hot metal',

@@ -16,9 +16,11 @@ and the tests check them. Read this before making or changing a level, and add t
   equation left has a choice. If that finishes the level with every star, there was nothing to decide, and it needs another
   look. The same goes for a floor and its stairs. A first step with only one answer is fine, especially on a first floor, as long as
   the rest isn't settled by it: Slopes (`c1-slopes`) and Between the limits (`c1-range`) both start that way.
-  `src/game/determined.ts` does this check. A test applies it to every tower and lists the older levels still to be reworked.
-  Chests and gold doors count as single-answer steps, because they give their tiles back whichever answer you find.
-  Riddle levels are left out: there the work is reading the pictures.
+- **At least one choice has to be able to go wrong.** If every choice still leads to all the stars, it isn't really a choice. The usual
+  way to get this is two equations with two answers each, where one pair of answers wants the same tile. To the power
+  of (`a1-power`) and Full circle (`a2-circle`) are small examples.
+  `src/game/determined.ts` checks both of these, and a test applies them to every tower. Chests and gold doors count as single-answer
+  steps, because they give their tiles back whichever answer you find. Riddle levels are left out: there the work is reading the pictures.
 - Leaving with one star should be easy. Each further star should take a better plan.
 
 Good examples: Rotation chest (`c2-turn`), where the forge is needed twice and the door wants the same tiles,

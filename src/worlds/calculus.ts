@@ -10,9 +10,9 @@
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
 
-// 2x, 3x², 12x², 3 cos x, 2 sin x, −sin x, 2 cos x and cos x − sin x, each as one carved tile.
+// 2x, 3x², 12x², 3 cos x, 2 sin x, −2 sin x and 2 cos x, each as one carved tile.
 const TWO_X = '#2*x^1', THREE_X2 = '#3*x^2', TWELVE_X2 = '#12*x^2', THREE_COS = '#3*cos^1';
-const TWO_SIN = '#2*sin^1', LESS_SIN = '#-1*sin^1', TWO_COS = '#2*cos^1', COS_SIN = '#1*cos^1;-1*sin^1';
+const TWO_SIN = '#2*sin^1', MINUS_TWO_SIN = '#-2*sin^1', TWO_COS = '#2*cos^1';
 
 const FIRST: LevelPlan[] = [
   {
@@ -51,24 +51,24 @@ const FIRST: LevelPlan[] = [
   {
     id: 'c1-inside', title: 'What goes inside',
     intro: 'This time the limits are set, and you choose what to integrate. It can have an x in it, or be just a number.',
-    hint: 'The area under a level line is a rectangle. That’s one way to do the lamp, so leave its tiles free.',
+    hint: 'The area under a level line is a rectangle, and both lamps can be done that way. For the door, there are ways that use no numbers at all.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '2', '5', 'x', 'x', '+', '×'], lamps: [{ id: 'l1', eq: '∫ 0 2 _ _ _ dx = 14' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '5', 'x', 'x', 'x', '+', '×', '−'], lamps: [{ id: 'l1', eq: '∫ 0 3 _ _ _ dx = 6' }, { id: 'l2', eq: '∫ 0 1 _ _ _ dx = 6' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ 0 4 _ _ _ dx = 16' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ 0 3 _ _ _ dx = 9' }],
   },
   {
     id: 'c1-corners', title: 'Two corners',
     intro: 'Four numbers between bars are a determinant: top left times bottom right, minus top right times bottom left.',
-    hint: 'For the door, your two numbers have to multiply to 6. For the lamp, to 6 as well.',
+    hint: 'For the door, your two numbers have to multiply to 12. For the lamp, to 6. There are two ways to do each.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '6'], lamps: [{ id: 'l1', eq: 'det( 2 _ _ 1 ) = −4' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '4', '6'], lamps: [{ id: 'l1', eq: 'det( 5 _ _ 1 ) = −1' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ 1 2 _ ) = 4' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'det( _ 4 1 _ ) = 8' }],
   },
   {
     id: 'c1-det', title: 'Rows and columns',
@@ -131,13 +131,13 @@ const SECOND: LevelPlan[] = [
   {
     id: 'c2-waves', title: 'Waves',
     intro: '',
-    hint: 'Adding a number to a wave doesn’t change its slope, and that’s one way through the door, but you may want the number elsewhere. The derivative of cos x is −sin x.',
+    hint: 'The lamp with open spaces on both sides can take the × and both 2s. How else can you double a wave? The derivative of cos x is −sin x.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', 'sinx', 'sinx', 'cosx', 'cosx', '+', '×'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${TWO_COS}` }, { id: 'l2', eq: `d/dx( _ _ _ ) = ${COS_SIN}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '2', 'x', 'sinx', 'sinx', 'cosx', 'cosx', '+', '+', '×'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${MINUS_TWO_SIN}` }, { id: 'l2', eq: 'd/dx( _ _ _ ) = _ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${LESS_SIN}` }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${TWO_COS}` }],
   },
   {
     id: 'c2-half', title: 'Half a turn',
@@ -145,7 +145,7 @@ const SECOND: LevelPlan[] = [
     hint: 'A cosine of an angle is only a number, so the door wants something with a constant slope. Which slopes can you make without a ÷?',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '6', 'x', 'π', 'π', '÷', '÷', '−'], chests: [{ id: 'c1', eq: 'cos( _ _ _ ) × _ = 3', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'sin( _ _ _ ) = _ ÷ _' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '6', 'x', 'x', 'π', 'π', '÷', '÷', '−'], chests: [{ id: 'c1', eq: 'cos( _ _ _ ) × _ = 2', tiles: ['★'] }], lamps: [{ id: 'l1', eq: 'sin( _ _ _ ) = _ ÷ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ _ _ ) = cos( _ _ _ )' }],

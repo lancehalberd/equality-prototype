@@ -5,7 +5,7 @@
  *     npm run review [-- world or level id]
  */
 import { isHidden, isSettable, STAR, tileKind, type Tile } from '../src/math/expr.ts';
-import { determined } from '../src/game/determined.ts';
+import { canGoWrong, determined } from '../src/game/determined.ts';
 import { answers, solve } from '../src/game/solver.ts';
 import { equationOf, newState, settersOf } from '../src/game/rules.ts';
 import { mostStars } from '../src/game/stars.ts';
@@ -32,7 +32,7 @@ for (const w of WORLDS) for (const l of w.floors.flatMap(f => f.levels)) {
   const all = goals(l).map(e => [e.id, ways(l, e.id)] as const), steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 60_000, i + 1).steps?.length ?? NaN);
   const single = all.filter(([, n]) => n < 2).length, forge = l.rooms.some(r => r.forges);
   const thin = single * 2 >= all.length && steps.at(-1)! <= all.length;
-  console.log(`${l.id.padEnd(12)} ${l.title.padEnd(22)} steps ${steps.join(', ').padEnd(12)} ways ${all.map(([id, n]) => `${id} ${n}`).join(', ')}${forge ? ' (not counting the forge)' : ''}${thin ? '   <- few choices and a short plan' : ''}${determined(l) ? '   <- single-answer steps finish it' : ''}`);
+  console.log(`${l.id.padEnd(12)} ${l.title.padEnd(22)} steps ${steps.join(', ').padEnd(12)} ways ${all.map(([id, n]) => `${id} ${n}`).join(', ')}${forge ? ' (not counting the forge)' : ''}${thin ? '   <- few choices and a short plan' : ''}${determined(l) ? '   <- single-answer steps finish it' : canGoWrong(l) ? '' : '   <- its choices make no difference'}`);
 }
 
 /** Whether a player is likely to remember an equation: it has more to it than a short sum with a small answer. */

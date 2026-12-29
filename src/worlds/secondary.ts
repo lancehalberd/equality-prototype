@@ -13,10 +13,10 @@ const FIRST: LevelPlan[] = [
   {
     id: 'a1-power', title: 'To the power of',
     intro: '^ raises one number to the power of the next, so 5 ^ 2 is 5 × 5. The order matters.',
-    hint: 'There are two ways to make 8. The lamp needs the ^.',
+    hint: '25 can only be made one way, and that leaves you one ^. Two of the other answers would both like to use it.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '3', '5', '^', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 9' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '2', '3', '3', '5', '6', '^', '^', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 25' }, { id: 'l2', eq: '_ _ _ = 9' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 8' }],
@@ -46,13 +46,13 @@ const FIRST: LevelPlan[] = [
   {
     id: 'a1-rough', title: 'Rough edges',
     intro: 'Some square roots never come out even. They are kept exact here, so two of them can still make a whole number.',
-    hint: '√ 2 × √ 8 is √ 16. Which two numbers here multiply to a square?',
+    hint: '√ 2 × √ 8 is √ 16. Which two numbers here multiply to 144? Lighting the lamp any other way leaves too little for the door.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['√', '√', '√', '2', '27', '4', '3', '+'], chests: [{ id: 'c1', eq: '_ _ _ _ = 5', tiles: ['×'] }], lamps: [{ id: 'l1', eq: '_ _ _ _ _ = 9' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '4', '8', '9', '18', '√', '√', '√', '+'], chests: [{ id: 'c1', eq: '_ _ _ _ = 5', tiles: ['×'] }], lamps: [{ id: 'l1', eq: '_ _ _ _ _ = 12' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ = 6' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ = 11' }],
   },
   {
     id: 'a1-shut', title: 'Take away less',
@@ -131,21 +131,21 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-corner', title: 'Cut corners',
     intro: '',
-    hint: 'Which two numbers can only be used for the triangle of 18? For the lamp with two figures, try 18 − 5.',
+    hint: 'The door’s triangle can only be made one way here. The one of 18 can be made two ways, but one of them takes the number that the other lamp needs.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '3', '4', '5', '6', '8', '9'], lamps: [{ id: 'l1', eq: 'rect( _ _ ) − tri( _ _ ) = 13' }, { id: 'l2', eq: 'tri( _ _ ) = 18' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '2', '4', '6', '6', '6', '8', '9'], lamps: [{ id: 'l1', eq: 'rect( _ _ ) − tri( _ _ ) = 5' }, { id: 'l2', eq: 'tri( _ _ ) = 18' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'tri( _ _ ) = 12' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'tri( _ _ ) = 24' }],
   },
   {
     id: 'a2-circle', title: 'Full circle',
     intro: 'A circle’s area is π times its radius squared. The space is the radius.',
-    hint: 'Two squares that add up to 13 are 4 and 9. The other lamp is a right triangle in disguise: 3, 4 and 5 would do, but so would the same rule with a 9.',
+    hint: 'Two squares that add up to 50 are 1 and 49. With those gone, there are two ways through the door, and only one leaves enough for the last lamp.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '4', '5', '9', '16', '25'], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = _ × π' }, { id: 'l2', eq: 'disc( _ ) + disc( _ ) = 13 × π' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '1', '2', '3', '4', '7', '9', '12'], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = _ × π' }, { id: 'l2', eq: 'disc( _ ) + disc( _ ) = 50 × π' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'disc( _ ) = _ × π' }],
@@ -153,10 +153,10 @@ const SECOND: LevelPlan[] = [
   {
     id: 'a2-long', title: 'The long way round',
     intro: 'This figure is worth the length of its longest side, in gold.',
-    hint: 'Square the two short sides and add them. 65 is 1 + 64 or 16 + 49, and the others can be split in two ways as well. Which split leaves enough for everything?',
+    hint: 'Square the two short sides and add them. 65 is 1 + 64 or 16 + 49, and you can use both. That settles how to make 50.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '2', '4', '6', '7', '7', '8', '9'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ 50' }, { id: 'l2', eq: 'hyp( _ _ ) = √ 85' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '4', '5', '5', '7', '8', '65', '80'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ 50' }, { id: 'l2', eq: 'hyp( _ _ ) = √ _' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = √ 65' }],

@@ -564,13 +564,41 @@ $('zoom').onclick = () => {
 $('help').onclick = () => show(inWorld(RULES.replace('then × and ÷', worldOf(level.id).dots ? 'then × (times) and ÷' : 'then × and ÷')));
 /** On phones, the buttons that don't fit in the header. */
 $('menu').onclick = () => show(`<h2>${$('title').textContent}</h2>${level.intro && `<p>${inWorld(level.intro)}</p>`}<div class="menu">${
-  ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
+  ['reset', 'decimals', 'help', 'levels', 'allLevels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
 }</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
+const pickHtml = (l: Level, i: number) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`;
+/** The levels of a world. Each floor is in a box of its own, so that a search can put it away. */
+const floorsOf = (w: World) => w.floors.map((f, i) => `<div class="floorlist">${w.floors.length > 1 ? `<button class="pick floor" data-level="${f.hub.id}">${f.trial ? 'Trials' : `Floor ${i + 1}`}</button>` : ''}${f.levels.map(pickHtml).join('')}</div>`).join('');
+const CLOSE_LIST = '<div class="acts"><button class="go" data-do="close">Close</button></div>';
 $('levels').onclick = () => {
-  const { floors } = worldOf(level.id);
-  const pick = (l: Level, i: number) => `<button class="pick" data-level="${l.id}">${i + 1}. ${l.title}${save.stars?.[l.id] ? ' ' + starRow(save.stars[l.id]!, mostStars(l)) : save.done.includes(l.id) ? ' ✓' : ''}</button>`;
-  show(`<h2>All levels</h2><p>For testing: jump straight into any level${floors.length > 1 ? ' or floor' : ''}.</p>${floors.map((f, i) => (floors.length > 1 ? `<button class="pick floor" data-level="${f.hub.id}">${f.trial ? 'Trials' : `Floor ${i + 1}`}</button>` : '') + f.levels.map(pick).join('')).join('')}
-<div class="acts"><button class="go" data-do="close">Close</button></div>`);
+  const w = worldOf(level.id);
+  show(`<h2>${w.name} levels</h2><p>For testing: jump straight into any level${w.floors.length > 1 ? ' or floor' : ''}.</p>${floorsOf(w)}${CLOSE_LIST}`);
+};
+/** Names are compared without capitals, and a typed ' finds a ’. */
+const plainName = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").trim();
+$('allLevels').onclick = () => {
+  show(`<div class="finder"><h2 tabindex="-1">All levels</h2><input id="find" type="search" placeholder="Search by level name" aria-label="Search by level name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+<p id="found" class="unseen-text" role="status"></p><div class="found">${WORLDS.map(w => `<section><h3>${w.name}</h3>${floorsOf(w)}</section>`).join('')}<p class="none" hidden>No level has that in its name.</p></div>${CLOSE_LIST}</div>`);
+  const box = dialog.querySelector('.found')!, find = $<HTMLInputElement>('find');
+  // On a touch screen, typing would bring up the keyboard over the list, so it waits for a tap.
+  (matchMedia('(pointer:coarse)').matches ? dialog.querySelector('h2')! : find).focus();
+  find.oninput = () => {
+    const want = plainName(find.value);
+    let n = 0;
+    for (const b of box.querySelectorAll<HTMLElement>('.pick')) {
+      const isFloor = b.matches('.floor'), hit = isFloor ? !want : plainName(levelById(b.dataset.level!).title).includes(want);
+      b.hidden = !hit; if (hit && !isFloor) n++;
+    }
+    // Floors and worlds with nothing left in them go too.
+    for (const g of box.querySelectorAll<HTMLElement>('.floorlist,section')) g.hidden = !g.querySelector('.pick:not([hidden])');
+    // While searching, the floor is only a label for what was found.
+    for (const f of box.querySelectorAll<HTMLElement>('.floorlist:not([hidden]) .floor')) f.hidden = false;
+    box.querySelector<HTMLElement>('.none')!.hidden = n > 0;
+    $('found').textContent = want ? `${n} ${n === 1 ? 'level' : 'levels'} found` : '';
+    box.scrollTop = 0;
+  };
+  // The keyboard's search key puts the keyboard away, to show what was found.
+  find.onkeydown = e => { if (e.key === 'Enter') find.blur(); };
 };
 const idsIn = (w: World) => w.floors.flatMap(f => [f.hub, ...f.levels]).map(l => l.id);
 /** Whether anything in a level has been moved or opened since it was first entered. */

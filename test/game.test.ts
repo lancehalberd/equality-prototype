@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WORLDS, hubWithRewards } from '../src/worlds/index.ts';
-import { analyse } from '../src/game/analyse.ts';
 import { check, parseEquation } from '../src/game/equation.ts';
 import { canGoWrong, determined } from '../src/game/determined.ts';
 import { solve } from '../src/game/solver.ts';
@@ -14,10 +13,11 @@ import { slotSize, spotsIn, upright } from '../src/game/layout.ts';
 import { evaluate, tileFor, tileValue } from '../src/math/expr.ts';
 import { equal } from '../src/math/value.ts';
 import type { Floor, Level } from '../src/game/types.ts';
+import { FIXTURES } from './fixtures.ts';
 
 const FLOORS = WORLDS.flatMap(w => w.floors), LEVELS = FLOORS.flatMap(f => f.levels), all = [...LEVELS, ...FLOORS.map(hubWithRewards)];
 const ok = (o: Outcome): State => { assert.ok(o.ok, o.ok ? '' : o.why); return o.state; };
-const level = (id: string) => LEVELS.find(l => l.id === id)!;
+const level = (id: string) => [...LEVELS, ...FIXTURES].find(l => l.id === id)!;
 
 for (const l of all) test(`${l.id} can be solved`, () => assert.ok(solve(l).steps));
 
@@ -116,14 +116,6 @@ test('ids are unique across worlds', () => {
   const ids = FLOORS.flatMap(f => [f.hub, ...f.levels].map(l => l.id));
   assert.equal(new Set(ids).size, ids.length);
 });
-test('Primary World uses only arithmetic, and its levels have nothing that can be skipped', () => {
-  const w = WORLDS.find(x => x.id === 'primary')!.floors[0]!;
-  for (const l of [...w.levels, w.hub]) {
-    const words = [...l.doors.map(d => d.eq), ...l.rooms.flatMap(r => [...(r.tiles ?? []), ...(r.vaults ?? []).map(v => v.eq), ...(r.chests ?? []).flatMap(c => [c.eq, ...c.tiles])])].join(' ').split(' ');
-    for (const x of words) assert.match(x.replace(/^\[|\]$/g, ''), /^(\d+|[-+−×÷()=<_])$/, l.id);
-  }
-  for (const l of w.levels) assert.deepEqual(analyse(l, { deep: false }).unused, [], l.id);
-});
 test('a pinch needs both sides', () => {
   const eq = parseEquation('3 < _ _ _ < 4'), ok = (...t: string[]) => check(eq, t).solved;
   assert.deepEqual([ok('7', '÷', '2'), ok('9', '÷', '3'), ok('8', '÷', '2'), ok('9', '÷', '2'), ok('2', '÷', '7')], [true, false, false, false, false]);
@@ -158,10 +150,10 @@ test('riddles only ever give stars, and the way out of their levels is an easy o
 test('everything carved on a wall is true', () => {
   for (const l of all) for (const r of l.rooms) for (const text of r.clues ?? []) assert.ok(check(parseEquation(text), []).solved, `${l.id}: ${text}`);
 });
-const STAR_WORLD = WORLDS.find(w => w.id === 'stars')!.floors[0]!, TOWER = WORLDS.find(w => w.id === 'tower')!;
+const TOWER = WORLDS.find(w => w.id === 'tower')!;
 /** Floors that keep to the rules for towers. Trials don't have to: they are for trying things out. */
-const TOWER_FLOORS = WORLDS.filter(w => ['tower', 'secondary', 'calculus'].includes(w.id)).flatMap(w => w.floors.map((f, i) => ({ f, name: `${w.id} floor ${i + 1}`, gentle: w.id === 'tower' && !i }))).filter(x => !x.f.trial);
-const STARRY = [STAR_WORLD, ...WORLDS.filter(w => ['tower', 'secondary', 'calculus'].includes(w.id)).flatMap(w => w.floors)];
+const TOWER_FLOORS = WORLDS.flatMap(w => w.floors.map((f, i) => ({ f, name: `${w.id} floor ${i + 1}`, gentle: w.id === 'tower' && !i }))).filter(x => !x.f.trial);
+const STARRY = FLOORS;
 test('every star can be taken out of a level at once, and each extra one is extra work', () => {
   for (const l of STARRY.flatMap(f => f.levels)) {
     const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
@@ -260,7 +252,7 @@ test('a letter is worth the same all over its level', () => {
   }
 });
 test('a lamp counts only while its equation is true, and stars never go in equations', () => {
-  const l = level('s-lamp');
+  const l = level('t2-lamp');
   let s = fill(l, newState(l), 'l1', ['2', '+', '6']);
   assert.equal(starsNow(l, s), 2);
   assert.equal(starsNow(l, ok(take(l, s, 'l1', 0))), 1);
@@ -304,12 +296,12 @@ test('nothing in a room overlaps or reaches outside it', () => {
   }
 });
 test('a star chest uses up its stars and gives its tiles once', () => {
-  const l = STAR_WORLD.hub, s = { ...newState(l, ['★', '★', '★']), inventory: ['★', '★', '★'] };
+  const l = TOWER.floors[0]!.hub, s = { ...newState(l, ['★', '★', '★']), inventory: ['★', '★', '★'] };
   const t = ok(openStarChest(l, s, 'k1'));
-  assert.equal(has(t), '6 ★');
+  assert.equal(has(t), '3 ★');
   assert.equal(openStarChest(l, t, 'k1').ok, false);
   assert.equal(openStarChest(l, t, 'k2').ok, false);
-  assert.deepEqual(arrivals(l, s, t), [{ tile: '6', from: { chest: 'k1', index: 0 }, earned: true }]);
+  assert.deepEqual(arrivals(l, s, t), [{ tile: '3', from: { chest: 'k1', index: 0 }, earned: true }]);
 });
 test('on an upright screen, levels are one column with the finish on top', () => {
   for (const l of LEVELS.map(upright)) {
@@ -363,7 +355,7 @@ test('every floor and level of a tower needs a decision that can go wrong', () =
     assert.equal(determined(l), null, `${l.id} can be finished with every star by single-answer steps alone`);
     assert.ok(canGoWrong(l), `${l.id} has choices, but none of them matter`);
   }
-  // One from Star World that doesn't pass.
+  // One that doesn't pass.
   assert.deepEqual(determined(level('s-between')), ['l1: 9 ÷ 4', 'd1: 8 − 6', 'l2: 7 ÷ 8']);
   assert.equal(canGoWrong(level('s-between')), false);
 });

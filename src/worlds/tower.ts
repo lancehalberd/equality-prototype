@@ -10,10 +10,6 @@
  */
 import { arrange, type LevelPlan } from '../game/layout.ts';
 import type { World } from '../game/types.ts';
-import { LEVELS as STAR_LEVELS } from './stars.ts';
-
-/** A level from Star World, under an id of its own so that progress is kept apart. */
-const reuse = (from: string, id: string, change: Partial<LevelPlan> = {}): LevelPlan => ({ ...STAR_LEVELS.find(l => l.id === from)!, id, ...change });
 
 const FIRST: LevelPlan[] = [
   {
@@ -84,7 +80,17 @@ const FIRST_HUB: LevelPlan = {
 };
 
 const SECOND: LevelPlan[] = [
-  reuse('s-lamp', 't2-lamp', { intro: 'Times tiles from here on. There’s more than one way to make 12.' }),
+  {
+    id: 't2-lamp', title: 'Leave a light on',
+    intro: 'Times tiles from here on. There’s more than one way to make 12.',
+    hint: 'There are two ways to make 12. Only one of them leaves you enough to light the lamp.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '6', '+', '×'], lamps: [{ id: 'l1', eq: '_ _ _ = 8' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 12' }],
+  },
   {
     id: 't2-brackets', title: 'Brackets',
     intro: '× is worked out before + and −, unless there are brackets. Brackets are tiles too, and you need one of each.',
@@ -96,7 +102,17 @@ const SECOND: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 48' }],
   },
-  reuse('s-borrow', 't2-borrow', { intro: 'A vault holds tiles on one side. Make both sides equal and you can take from either, but only from one side at a time.' }),
+  {
+    id: 't2-borrow', title: 'Sixes',
+    intro: 'A vault holds tiles on one side. Make both sides equal and you can take from either, but only from one side at a time.',
+    hint: 'Neither 6 needs the vault’s numbers, but one of them needs a tile you spent getting there. What else is worth 12?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['5', '1', '7', '+', '−'], vaults: [{ id: 'v1', eq: '[12] [×] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 6' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 6' }],
+  },
   {
     id: 't2-refill', title: 'Change of plan',
     intro: 'A vault doesn’t remember what was in it. Anything of equal value will do.',
@@ -119,7 +135,21 @@ const SECOND: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 11' }],
   },
-  reuse('s-full', 't2-full'),
+  {
+    id: 't2-full', title: 'Full house',
+    intro: 'Three extra stars. Getting out is quick, but taking all of them with you is the hardest thing here.',
+    hint: 'Get the chest first, while nothing is tied up. At the end, the lamps take 3 + 6 and 1 + 4.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['6', '3', '4', '+', '+'], vaults: [{ id: 'v1', eq: '[1] [×] [7] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 9' }] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '4', '×'], lamps: [{ id: 'l2', eq: '_ _ _ = 5' }], chests: [{ id: 'c1', eq: '_ _ _ = 16', tiles: ['★'] }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 10' },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 8' },
+    ],
+  },
   {
     id: 't2-legs', title: 'Menagerie', intro: 'A riddle, if you want one. There are enough tiles for everything here, but only just.', hint: '',
     start: 'a',
@@ -173,7 +203,21 @@ const THIRD: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '3 < _ _ _ _ _ < 4' }],
   },
-  reuse('s-shut', 't3-shut'),
+  {
+    id: 't3-shut', title: 'Behind closed doors',
+    intro: 'A lamp stays lit after its door has closed. So do the tiles you left in it.',
+    hint: 'You’ll go through this door twice. There are two ways to make 4, and the lamp needs a tile from one of them.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['2', '8', '1', '÷', '+'] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 3' }], chests: [{ id: 'c1', eq: '_ _ _ = 9', tiles: ['★'] }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 4' },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 10' },
+    ],
+  },
   {
     id: 't3-forge', title: 'Hot metal',
     intro: 'A forge turns what’s on its left into a single tile. Take the tile, and what you used stays locked in until you bring one back.',
@@ -185,7 +229,17 @@ const THIRD: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 4' }],
   },
-  reuse('s-spend', 't3-spend'),
+  {
+    id: 't3-spend', title: 'What it costs',
+    intro: 'There are many ways to open this door. What you leave in the forge decides what’s left for the lamp.',
+    hint: 'The lamp needs two numbers next to each other. Which pair can the door do without?',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '7', '8', '+', '−', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 1' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 20' }],
+  },
   {
     id: 't3-fires', title: 'Two fires',
     intro: 'What one forge makes, the other can use.',

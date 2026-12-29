@@ -158,8 +158,31 @@ test('every star can be taken out of a level at once, and each extra one is extr
   for (const l of STARRY.flatMap(f => f.levels)) {
     const steps = Array.from({ length: mostStars(l) }, (_, i) => solve(l, 200_000, i + 1).steps?.length ?? NaN);
     assert.ok(steps.length >= 2 && steps.every((n, i) => i === 0 || n > steps[i - 1]!), `${l.id}: ${steps}`);
-    // Getting back out of an inner room, or giving a letter a value, can take one step more.
-    assert.ok(steps[0]! <= (l.rooms.length > 2 || settersOf(l).length ? 3 : 2), `${l.id} should be easy to finish with one star`);
+    // Getting back out of an inner room, giving a letter a value, or paying into a vault and emptying it, can take one step more.
+    assert.ok(steps[0]! <= (l.rooms.length > 2 || settersOf(l).length || l.rooms.some(r => r.vaults) ? 3 : 2), `${l.id} should be easy to finish with one star`);
+  }
+});
+/** What each level is about: tiles, or a mechanic. A level that isn't here has its subject carved on its doors, or has no single one. */
+const THEMES: Record<string, string[]> = {
+  't1-chest': ['chests'], 't2-lamp': ['×'], 't2-brackets': ['(', ')'], 't2-borrow': ['vaults'], 't2-refill': ['vaults'], 't2-vaults': ['vaults'],
+  't3-between': ['÷'], 't3-squeeze': ['÷'], 't3-shut': ['÷', '−'], 't3-forge': ['forges'], 't3-spend': ['forges'], 't3-fires': ['forges'],
+  'a1-power': ['^'], 'a1-odd': ['^'], 'a1-root': ['√'], 'a1-cellar': ['√', '√2'], 'a1-zero': ['0'], 'a1-carry': ['^'],
+  'at-one': ['x:4'], 'c3-own': ['e'], 'c3-ln': ['e'],
+};
+test('leaving a level takes the thing the level is about', () => {
+  for (const [id, theme] of Object.entries(THEMES)) {
+    const l = levelById(id)!;
+    const keep = (tiles?: string[]) => tiles?.filter(t => !theme.includes(t));
+    const without: Level = { ...l, rooms: l.rooms.map(r => ({
+      ...r, tiles: keep(r.tiles),
+      chests: theme.includes('chests') ? undefined : r.chests?.map(c => ({ ...c, tiles: keep(c.tiles)! })),
+      // A vault holding the subject counts as part of it.
+      vaults: theme.includes('vaults') ? undefined : r.vaults?.filter(v => !theme.some(t => v.eq.includes(`[${t}]`))),
+      forges: theme.includes('forges') ? undefined : r.forges,
+    })) };
+    const found = solve(without, 200_000, 1);
+    assert.ok(found.explored < 200_000, `${id}: search stopped early`);
+    assert.equal(found.steps, null, `${id} can be left without ${theme.join(' ')}: ${found.steps?.join('; ')}`);
   }
 });
 test('a door is gold when nothing else could want its tiles', () => {
@@ -346,7 +369,7 @@ test('arrivals account for every tile gained, and say where it came from', () =>
 test('levels with a variable have no decimals, and the others keep them', () => {
   const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
   assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-within',
-    'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-powers', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
+    'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
 });
 
 test('every floor and level of a tower needs a decision that can go wrong', () => {

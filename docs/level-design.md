@@ -22,6 +22,10 @@ and the tests check them. Read this before making or changing a level, and add t
   `src/game/determined.ts` checks both of these, and a test applies them to every tower. Chests and gold doors count as single-answer
   steps, because they give their tiles back whichever answer you find. Riddle levels are left out: there the work is reading the pictures.
 - Leaving with one star should be easy. Each further star should take a better plan.
+- **The easy way out has to use what the level is about.** A level about square roots shouldn't open for 6 + 2. The subject can be a tile
+  (`√`, `^`, `x`), something carved on the door itself (an area, an integral), or a mechanic the level teaches (a vault, a forge).
+  To check, take the subject away and see whether the level can still be finished. The `THEMES` list in `test/game.test.ts` does that, so add new
+  levels to it. Finales, which mix several subjects, are left out. In riddles, the pictures are the subject.
 
 Good examples: Rotation chest (`c2-turn`), where the forge is needed twice and the door wants the same tiles,
 and Change of mind (`a3-swap`), where no single x is right for everything.

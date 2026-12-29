@@ -246,36 +246,36 @@ const SECOND_HUB: LevelPlan = {
 const THIRD: LevelPlan[] = [
   {
     id: 'c3-own', title: 'Its own slope',
-    intro: '',
-    hint: 'eˣ is its own derivative, and you can afford to use it on the door. e is also a number, so it can be a limit. Anything to the power 0 is 1.',
+    intro: 'eˣ is its own derivative.',
+    hint: 'The last space of the door can take any number, since a constant has no slope. Pick the one nothing else needs. For the lamp, integrating eˣ gives eˣ again.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', 'e', 'e', 'e', 'e', 'x', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ^ _ dx = e − 1' }, { id: 'l2', eq: `d/dx( _ ^ _ ) = ${TWO_X}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', 'e', 'e', 'x', 'x', 'x'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ^ _ dx = e − 1' }, { id: 'l2', eq: `d/dx( _ ^ _ ) = ${TWO_X}` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = _ ^ _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ + _ ) = e ^ x' }],
   },
   {
     id: 'c3-powers', title: 'Powers of e',
-    intro: 'Multiplying powers of e adds their exponents, and anything except zero to the power of 0 is 1.',
-    hint: 'The vault needs two numbers that add up to 5, and the 4 is wanted elsewhere. The chest can be 1 on both sides. For the lamp, e can be a limit.',
+    intro: 'Multiplying powers of e adds their exponents, and a square root halves them.',
+    hint: 'The door only needs one number that is double another. The vault needs two that add up to 8, and 0 and 8 are the ones nothing else wants. For the lamp, e can be a limit.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '3', '4', '5', 'x', 'x'], vaults: [{ id: 'v1', eq: '[e] × e ^ 4 = e ^ _ × e ^ _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 3 × e − 3' }], chests: [{ id: 'c1', eq: 'd/dx( _ ^ _ ) = e ^ _', tiles: ['★'] }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '2', '3', '4', '6', '8'], vaults: [{ id: 'v1', eq: '[e] × e ^ 7 = e ^ _ × e ^ _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 2 × e − 2' }], chests: [{ id: 'c1', eq: '√ ( _ ^ _ ) = e ^ _', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = #4*x^3' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '√ ( e ^ _ ) = e ^ _' }],
   },
   {
     id: 'c3-ln', title: 'Natural log',
-    intro: '',
-    hint: 'ln x has 1 ÷ x as its derivative, but it’s wanted elsewhere: its area from 1 to e is exactly 1. For the chest, forge a 2. Anything divided by itself is 1, whatever x is.',
+    intro: 'ln x has 1 ÷ x as its derivative.',
+    hint: 'That makes ln e the area under 1 ÷ x from 1 to e, which is 1. Multiply the curve by 3 and the area is 3. For the chest, forge a limit.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '1', '3', '3', 'e', 'e', 'x', 'lnx'], forges: [{ id: 'f1', eq: '∫ _ _ _ ÷ _ dx = _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −1' }], chests: [{ id: 'c1', eq: '∫ _ _ _ dx = 3', tiles: ['★'] }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '1', '3', '3', 'e', 'e', 'lnx', '+'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 1' }], chests: [{ id: 'c1', eq: '∫ _ _ _ dx = 9', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _ ÷ _' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ ÷ x dx = _' }],
   },
   {
     id: 'c3-tune', title: 'Fine tuning',

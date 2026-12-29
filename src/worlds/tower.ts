@@ -26,13 +26,13 @@ const FIRST: LevelPlan[] = [
   {
     id: 't1-chest', title: 'Worth opening',
     intro: 'A chest only needs solving once. You get your tiles back, and whatever is inside.',
-    hint: 'There are two pairs that make 12. Pick the numbers for the door so that one of those pairs is still whole.',
+    hint: 'Nothing here makes 8 until you have the + from the chest. The door and the lamp could each use the 9 or the 7, so work out who gets which.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['3', '5', '7', '9', '−'], chests: [{ id: 'c1', eq: '_ _ _ = 4', tiles: ['1', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 12' }] },
+      { id: 'a', cell: [0, 0], tiles: ['3', '5', '7', '9', '−'], chests: [{ id: 'c1', eq: '_ _ _ = 2', tiles: ['1', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 10' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 2' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 8' }],
   },
   {
     id: 't1-shut', title: 'Thirteens',
@@ -94,21 +94,21 @@ const SECOND: LevelPlan[] = [
   {
     id: 't2-brackets', title: 'Brackets',
     intro: '× is worked out before + and −, unless there are brackets. Brackets are tiles too, and you need one of each.',
-    hint: '48 is 16 × 3, so the door wants the × for itself if you’re after both stars. What else makes 10?',
+    hint: '63 is 9 × 7, and there’s more than one way to make the 9. The lamp wants a 7 too, and it needs the + from the chest.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '5', '5', '7', '9', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 19', tiles: ['3', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 10' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '5', '6', '7', '+', '×', '(', ')'], chests: [{ id: 'c1', eq: '_ _ _ _ _ = 26', tiles: ['4', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 7' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 48' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ _ _ _ = 63' }],
   },
   {
     id: 't2-borrow', title: 'Sixes',
     intro: 'A vault holds tiles on one side. Make both sides equal and you can take from either, but only from one side at a time.',
-    hint: 'Neither 6 needs the vault’s numbers, but one of them needs a tile you spent getting there. What else is worth 12?',
+    hint: 'Put 2 + 5 in the vault to get its tiles out. The 7 can go back in by itself, and that gives you the 2 and 5 again.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['5', '1', '7', '+', '−'], vaults: [{ id: 'v1', eq: '[12] [×] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 6' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '5', '+', '−'], vaults: [{ id: 'v1', eq: '[7] [×] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 6' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 6' }],
@@ -116,24 +116,24 @@ const SECOND: LevelPlan[] = [
   {
     id: 't2-refill', title: 'Change of plan',
     intro: 'A vault doesn’t remember what was in it. Anything of equal value will do.',
-    hint: 'The lamp needs the 4 and the −, so the vault has to be paid for with something else worth 2.',
+    hint: 'Swap the 5 for what’s in the vault. Once the door is held open some other way, swap it back: the lamp needs the 5.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '8', '+'], vaults: [{ id: 'v1', eq: '[4] [−] [2] = _ _ _' }], chests: [{ id: 'c1', eq: '_ _ _ = 9', tiles: ['1', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 3' }] },
+      { id: 'a', cell: [0, 0], tiles: ['5', '6', '8', '+'], vaults: [{ id: 'v1', eq: '[7] [−] [2] = _ _ _' }], chests: [{ id: 'c1', eq: '_ _ _ = 10', tiles: ['7', '+'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 11' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 15' }],
   },
   {
     id: 't2-vaults', title: 'Two vaults',
     intro: 'Two vaults this time. What comes out of one can pay for the other.',
-    hint: 'The 9 can sit in its own vault alone, or be paid for with a 10 and a 1. The first vault has the 10, and any 5 will do in its place.',
+    hint: 'The 10 can go back into its vault alone. After that, 2 × 4 is worth as much as the 9 − 1 you paid with, and the × comes from the other vault.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '4', '7', '+'], vaults: [{ id: 'v1', eq: '[10] [−] [5] = _ _ _' }, { id: 'v2', eq: '[9] [×] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 18' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '4', '9', '−'], vaults: [{ id: 'v1', eq: '[6] [+] [2] = _ _ _' }, { id: 'v2', eq: '[1] [×] [10] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 5' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 11' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 10' }],
   },
   {
     id: 't2-full', title: 'Full house',
@@ -184,13 +184,13 @@ const THIRD: LevelPlan[] = [
   {
     id: 't3-between', title: 'Dim lights',
     intro: '2 < _ < 3 means more than 2 and less than 3. No whole number fits, so you’ll need to divide.',
-    hint: 'The door can do without a ÷. The lamp between 2 and 3 has two answers, and each takes something the door might want.',
+    hint: 'There are several ways through the door, but most of them take the 9, the 4 or the 3, and the lamps need those.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['3', '3', '4', '6', '8', '9', '−', '÷', '÷'], lamps: [{ id: 'l1', eq: '2 < _ _ _ < 3' }, { id: 'l2', eq: '0 < _ _ _ < 1' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '3', '4', '7', '8', '9', '−', '÷', '÷'], lamps: [{ id: 'l1', eq: '2 < _ _ _ < 3' }, { id: 'l2', eq: '_ _ _ = 2' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 2' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '1 < _ _ _ < 2' }],
   },
   {
     id: 't3-squeeze', title: 'Squeeze',
@@ -206,28 +206,28 @@ const THIRD: LevelPlan[] = [
   {
     id: 't3-shut', title: 'Behind closed doors',
     intro: 'A lamp stays lit after its door has closed. So do the tiles you left in it.',
-    hint: 'You’ll go through this door twice. There are two ways to make 4, and the lamp needs a tile from one of them.',
+    hint: 'You’ll go through this door twice, and there are two ways to make 4. The chest needs the 8, so the first way has to do without it. The − is on the far side.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 1], tiles: ['2', '8', '1', '÷', '+'] },
-      { id: 'b', cell: [1, 1], tiles: ['2', '+'], lamps: [{ id: 'l1', eq: '_ _ _ = 3' }], chests: [{ id: 'c1', eq: '_ _ _ = 9', tiles: ['★'] }] },
+      { id: 'a', cell: [0, 1], tiles: ['2', '5', '8', '÷', '+'] },
+      { id: 'b', cell: [1, 1], tiles: ['9', '−'], lamps: [{ id: 'l1', eq: '_ _ _ = 14' }], chests: [{ id: 'c1', eq: '_ _ _ = 10', tiles: ['★'] }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
       { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 4' },
-      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 10' },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 6' },
     ],
   },
   {
     id: 't3-forge', title: 'Hot metal',
     intro: 'A forge turns what’s on its left into a single tile. Take the tile, and what you used stays locked in until you bring one back.',
-    hint: 'The chest would need brackets. Forge the part that goes inside them.',
+    hint: 'The door wants its number as one tile. The chest would need brackets, so forge the part that goes inside them, and give it back afterwards.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '2', '5', '6', '+', '×', '−'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], chests: [{ id: 'c1', eq: '_ _ _ = 16', tiles: ['★'] }], lamps: [{ id: 'l1', eq: '_ _ _ = 7' }] },
+      { id: 'a', cell: [0, 0], tiles: ['4', '4', '6', '6', '8', '+', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 10' }], chests: [{ id: 'c1', eq: '_ _ _ = 40', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 4' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ = 48' }],
   },
   {
     id: 't3-spend', title: 'What it costs',

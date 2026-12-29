@@ -77,7 +77,10 @@ const CLOSE = '<button type="button" aria-label="Dismiss"><svg viewBox="0 0 28 2
 /** Whether the note is shown over the map: only for a hint that was asked for, or the reason a move was refused. */
 let telling = false;
 /** Redraws everything. The note says what happened, for screen readers and for agents that read the page. */
+/** Text about a world, with × the way its tiles show it. */
+const inWorld = (text: string) => (worldOf(level.id).dots ? text.replaceAll('×', '·') : text);
 function draw(note = '', tell = false) {
+  note = inWorld(note);
   const results = () => new Map([...map.querySelectorAll<HTMLElement>('.forge')].map(f => [f.dataset.id, f.querySelector<HTMLElement>('.out .tile[data-eq]')]));
   const made = new Map([...results()].map(([id, t]) => [id, t?.dataset.tile]));
   const openBefore = new Set([...map.querySelectorAll<HTMLElement>('.plaque.open')].map(e => e.dataset.id));
@@ -94,14 +97,14 @@ function draw(note = '', tell = false) {
   if (drawn) map.querySelectorAll<HTMLElement>('.plaque.open').forEach(e => openBefore.has(e.dataset.id) || e.classList.add('pop'));
   if (drawn) for (const [id, t] of results()) if (t && t.dataset.tile !== made.get(id)) t.classList.add('struck');
   $('title').textContent = isHub(level) ? worldOf(level.id).name : level.title;
-  $('intro').textContent = level.intro;
+  $('intro').textContent = inWorld(level.intro);
   $('floors').innerHTML = isHub(level) ? floorsHtml() : '';
   $('reset').hidden = isHub(level); $('decimals').hidden = hasVariables(level);
-  document.body.dataset.world = worldOf(level.id).id; document.body.dataset.floor = String(numberOf(floorOf(level.id)));
+  document.body.dataset.world = worldOf(level.id).id; document.body.classList.toggle('dots', !!worldOf(level.id).dots); document.body.dataset.floor = String(numberOf(floorOf(level.id)));
   $<HTMLButtonElement>('undo').disabled = !history.length;
   $('status').textContent = note;
   telling = tell && !!note;
-  $('tip').textContent = telling ? note : history.length || read || introduced() ? '' : level.intro;
+  $('tip').textContent = telling ? note : history.length || read || introduced() ? '' : inWorld(level.intro);
   if ($('tip').textContent) $('tip').insertAdjacentHTML('beforeend', CLOSE);
   $('tip').classList.toggle('answer', telling);
   preview();
@@ -558,9 +561,9 @@ $('decimals').onclick = () => { save.decimals = !save.decimals; store(save); dra
 $('zoom').onclick = () => {
   closeUp = !zoomedIn; fit(); centre();
 };
-$('help').onclick = () => show(RULES);
+$('help').onclick = () => show(inWorld(RULES.replace('then × and ÷', worldOf(level.id).dots ? 'then × (times) and ÷' : 'then × and ÷')));
 /** On phones, the buttons that don't fit in the header. */
-$('menu').onclick = () => show(`<h2>${$('title').textContent}</h2>${level.intro && `<p>${level.intro}</p>`}<div class="menu">${
+$('menu').onclick = () => show(`<h2>${$('title').textContent}</h2>${level.intro && `<p>${inWorld(level.intro)}</p>`}<div class="menu">${
   ['reset', 'decimals', 'help', 'levels', 'worlds'].filter(id => !$(id).hidden).map(id => `<button class="plain" data-do="press" data-id="${id}">${id === 'decimals' && save.decimals ? 'Hide decimals' : $(id).textContent}</button>`).join('')
 }</div><div class="acts"><button class="go" data-do="close">Back to the game</button></div>`);
 $('levels').onclick = () => {

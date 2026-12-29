@@ -340,7 +340,7 @@ const THIRD_HUB: LevelPlan = {
 };
 
 export const SECONDARY: World = {
-  id: 'secondary', name: 'Secondary Tower', trophy: 'Golden Secondary Trophy',
+  id: 'secondary', name: 'Secondary Tower', dots: true, trophy: 'Golden Secondary Trophy',
   about: 'For after a year of algebra and geometry. Powers and roots, then areas and right triangles, then letters.',
   floors: [
     { hub: arrange(FIRST_HUB), levels: FIRST.map(arrange) },

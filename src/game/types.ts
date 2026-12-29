@@ -123,6 +123,8 @@ export interface World {
   id: string;
   name: string;
   about: string;
+  /** Shows × as a dot, so that it can't be mistaken for x. The tile is still "×" everywhere in the code. */
+  dots?: boolean;
   /** What finishing the world wins. Its picture is in src/ui/trophies.ts. A world that isn't finished being built has none. */
   trophy?: string;
   floors: Floor[];

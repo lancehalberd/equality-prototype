@@ -107,6 +107,8 @@ cursor:pointer}
 /* Opens at a number of stars, and uses none up. */
 .plaque.starry{display:block;color:var(--pale)}.starry .row{height:var(--slot)}.starry .note{display:block}.starry .fix{font-size:27px}.starry .stars svg{width:30px;height:30px}
 .row{display:flex;gap:5px;align-items:center;justify-content:center}
+/* Worlds with x in them write × as a dot. It is drawn, so that it's the same weight in every font. */
+body.dots .by>span{display:none}body.dots .by::before{content:'';display:inline-block;width:.3em;height:.3em;border-radius:50%;background:currentColor;vertical-align:.21em}
 .fix{min-width:20px;text-align:center;font:700 23px/1 Literata,Georgia,serif;color:var(--pale)}
 .note{font-size:13px;line-height:19px;height:19px;margin:0 -12px;overflow:hidden;text-overflow:ellipsis;color:#f3d9ee}.open>.note{color:#c9f6e6}
 .slot,.tile[data-eq]{width:var(--slot);height:var(--slot);min-width:0;padding:0;flex:none}

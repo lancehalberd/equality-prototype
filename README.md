@@ -143,6 +143,8 @@ The `goal` room of the last hub holds the world's `trophy`. Reaching it opens th
 shows beside the world in the Worlds list. A new world needs a picture in `src/ui/trophies/`, listed in `src/ui/trophies.ts`.
 
 A floor with `trial: true` holds ideas being tried out. It is always open, is called "Trials", and is free of the rules below.
+A world with `dots: true` shows × as a dot, so that it can't be mistaken for an x. Only the drawing changes: write × in its levels.
+
 Leave out a world's `trophy` until its last floor is built, and the last room says there is more to come.
 
 The towers keep to these rules, and tests check them: each floor adds operators to the one below, has

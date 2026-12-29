@@ -34,7 +34,7 @@ function fraction(t: Tile): string {
 const isFraction = (t: Tile) => tileKind(t) === 'number' && t.includes('/');
 /** A tile's text size depends on how much there is to fit on it. */
 const fit = (t: Tile) => { const k = tileKind(t); return k === 'picture' || k === 'star' || isFraction(t) ? '' : `len${Math.min(6, short(t).length)}`; };
-export const face = (t: Tile) => (tileKind(t) === 'picture' ? pictureHtml(t) : tileKind(t) === 'letter' ? `<i>${t[0]}</i>` : t === '<' || t === '>' ? esc(t) : isFraction(t) ? fraction(t) : t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : short(t));
+export const face = (t: Tile) => (tileKind(t) === 'picture' ? pictureHtml(t) : tileKind(t) === 'letter' ? `<i>${t[0]}</i>` : t === '<' || t === '>' ? esc(t) : t === '×' ? '<span class="by"><span>×</span></span>' : isFraction(t) ? fraction(t) : t === 'e' ? '<i>e</i>' : t === STAR ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR_PATH}"/></svg>` : short(t));
 const NAMES: Record<string, string> = { '★': 'star', '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '^': 'to the power of', '√': 'square root', '(': 'open bracket', ')': 'close bracket', '!': 'factorial', 'π': 'pi' };
 const spoken = (t: Tile) => written(t).replaceAll('²', ' squared').replaceAll('³', ' cubed').replaceAll('−', 'minus ');
 export const say = (t: Tile) => tileKind(t) === 'picture' ? pictureName(t) : tileKind(t) === 'letter' ? `the letter ${t[0]}` : tileKind(t) === 'function' ? spoken(t) : NAMES[t] ?? (/^√\d/.test(t) ? `root ${t.slice(1)}` : t[0] === '#' ? format(tileValue(t)) : t.replace('−', 'minus ').replace('/', ' over '));
@@ -174,7 +174,7 @@ function sidesHtml(c: Ctx, id: string, wrap = (_: Side, html: string) => `<div c
   return stacked(c.level, id) ? `<div class="stack">${halves.map((h, i) => `<div class="row both ${tall[i]}">${h}</div>`).join('')}</div>` : `<div class="row both ${tall.find(Boolean) ?? ''}">${halves.join('')}</div>`;
 }
 /** The line under an equation. The decimal values take its place when they are switched on. */
-const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text)}</div>`);
+const noteHtml = (c: Ctx, text: string) => (c.decimals ? '' : `<div class="note">${esc(text).replaceAll('×', face('×'))}</div>`);
 function chest(c: Ctx, b: Chest): string {
   const open = b.id in c.s.opened;
   const inside = open ? `<span class="empty" data-emptied="${b.id}">Empty</span>` : b.hidden ? '<span class="fix">?</span>' : b.tiles.map(t => `<span class="tile ${tileKind(t)}">${face(t)}</span>`).join('');

@@ -349,7 +349,7 @@ const THIRD_HUB: LevelPlan = {
 };
 
 export const CALCULUS: World = {
-  id: 'calculus', name: 'Calculus Tower', trophy: 'Golden Calculus Trophy',
+  id: 'calculus', name: 'Calculus Tower', dots: true, trophy: 'Golden Calculus Trophy',
   about: 'For players who know some calculus. Derivatives, integrals and determinants, then trig, then eˣ and ln x.',
   floors: [
     { hub: arrange(FIRST_HUB), levels: FIRST.map(arrange) },

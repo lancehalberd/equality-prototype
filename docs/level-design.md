@@ -12,6 +12,9 @@ and the tests check them. Read this before making or changing a level, and add t
   then integrate has a job. One that only sits next to an integral feels forced.
 - One answer for each equation can still work, when the challenge is the order: closing a door behind you, using a forge twice, or
   setting x to one value for a chest and another for the door.
+- A starting point with only one answer is fine, especially on a first floor, as long as it doesn't settle the rest too.
+  Check by solving that equation first: what's left should still offer a choice, with one option that spoils the rest.
+  Between the limits (`c1-range`) works this way.
 - Leaving with one star should be easy. Each further star should take a better plan.
 
 Good examples: Rotation chest (`c2-turn`), where the forge is needed twice and the door wants the same tiles,

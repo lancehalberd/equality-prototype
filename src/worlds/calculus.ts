@@ -40,10 +40,10 @@ const FIRST: LevelPlan[] = [
   {
     id: 'c1-range', title: 'Between the limits',
     intro: '∫ is the area under a curve between two limits. The upper space is where it ends, and the lower one is where it starts.',
-    hint: 'Integrating 2x gives x². So the door wants two squares that are 16 apart, and there’s more than one pair.',
+    hint: 'Integrating 2x gives x², so the door wants two squares that are 16 apart. Going backwards, from a bigger number to a smaller one, makes the area negative.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '3', '4', '5'], lamps: [{ id: 'l1', eq: `∫ _ _ ${THREE_X2} dx = 26` }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '0', '3', '3', '4', '4', '5'], lamps: [{ id: 'l1', eq: `∫ _ _ ${THREE_X2} dx = 37` }, { id: 'l2', eq: `∫ _ _ ${TWO_X} dx = −9` }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ _ ${TWO_X} dx = 16` }],

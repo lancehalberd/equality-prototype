@@ -54,9 +54,10 @@ test('spaces can be left blank', () => {
 });
 test('each two-way door changes the puzzle, not just the number of steps to walk through it', () => {
   for (const l of all) for (const d of l.doors.filter(x => x.twoWay)) {
-    const plain = solve({ ...l, doors: l.doors.map(x => (x === d ? { ...d, twoWay: false, stays: true } : x)) });
+    const all = l.rooms.some(r => r.lamps) ? mostStars(l) : 0;
+    const plain = solve({ ...l, doors: l.doors.map(x => (x === d ? { ...d, twoWay: false, stays: true } : x)) }, 200_000, all);
     // Shutting and reopening the door costs up to 3 steps by itself.
-    assert.ok(solve(l).steps!.length > plain.steps!.length + 3, l.id);
+    assert.ok(solve(l, 200_000, all).steps!.length > plain.steps!.length + 3, l.id);
   }
 });
 test('only one side of a vault can be taken apart', () => {
@@ -225,7 +226,9 @@ test('riddles in towers have several ways out, but only one that leaves both lam
   for (const l of TOWER_FLOORS.flatMap(x => x.f.levels).filter(hasRiddles)) {
     const ends = [1, 2, 3].map(n => solve(l, 200_000, n).ends), s = solve(l, 200_000, 3).steps!;
     assert.ok(ends[0]! >= 3 && ends[2] === 1, `${l.id}: ${ends}`);
-    assert.equal(s.flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length, l.id);
+    // A gold door gives its tiles back.
+    const gold = l.doors.filter(d => d.stays).map(d => d.id);
+    assert.equal(s.filter(x => !gold.some(id => x.startsWith(`fill ${id}:`))).flatMap(x => /: (.*) from/.exec(x)![1]!.split(' ')).filter(t => t !== '_').length, l.rooms[0]!.tiles!.length, l.id);
   }
 });
 test('the tower adds operators floor by floor, with at most one star chest in a level', () => {
@@ -350,8 +353,8 @@ test('arrivals account for every tile gained, and say where it came from', () =>
 
 test('levels with a variable have no decimals, and the others keep them', () => {
   const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
-  assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-inside',
-    'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
+  assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-within',
+    'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-powers', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
 });
 
 test('every floor and level of a tower needs a decision that can go wrong', () => {

@@ -4,7 +4,7 @@
  *
  *   Floor 1: + and −. Doors, lamps, chests.
  *   Floor 2: adds × and brackets. Vaults.
- *   Floor 3: adds ÷ and inequalities. Forges.
+ *   Floor 3: adds ÷ and inequalities. Forges, and doors that work from both sides.
  *
  * Every floor has one riddle level, in a bonus room off the first room, and a test checks how many levels can be skipped.
  */
@@ -108,6 +108,17 @@ const SECOND: LevelPlan[] = [
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 9' }],
   },
+  {
+    id: 't2-vaults', title: 'Two vaults',
+    intro: 'Two vaults this time. What comes out of one can pay for the other.',
+    hint: 'The 9 can sit in its own vault alone, or be paid for with a 10 and a 1. The first vault has the 10, and any 5 will do in its place.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['2', '4', '7', '+'], vaults: [{ id: 'v1', eq: '[10] [−] [5] = _ _ _' }, { id: 'v2', eq: '[9] [×] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 18' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 11' }],
+  },
   reuse('s-full', 't2-full'),
   {
     id: 't2-legs', title: 'Menagerie', intro: 'A riddle, if you want one. There are enough tiles for everything here, but only just.', hint: '',
@@ -129,7 +140,7 @@ const SECOND_HUB: LevelPlan = {
   rooms: [
     { id: 'court', name: 'Court', cell: [0, 1], tiles: ['2', '3', '×'], portals: ['t2-lamp', 't2-brackets', 't2-borrow'], starChests: [{ id: 'k1', stars: 2, tiles: ['8'] }, { id: 'k2', stars: 1, tiles: ['+'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 0], portals: ['t2-legs'], bonus: true, glass: true },
-    { id: 'kiln', name: 'Kiln', cell: [1, 1], tiles: ['−'], portals: ['t2-refill', 't2-full'], vaults: [{ id: 'v1', eq: '[12] [−] [6] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 3, tiles: ['6'] }] },
+    { id: 'kiln', name: 'Kiln', cell: [1, 1], tiles: ['−'], portals: ['t2-refill', 't2-vaults', 't2-full'], vaults: [{ id: 'v1', eq: '[12] [−] [6] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 3, tiles: ['6'] }] },
     { id: 'stairs', cell: [1, 0], goal: true },
   ],
   doors: [
@@ -140,7 +151,6 @@ const SECOND_HUB: LevelPlan = {
 };
 
 const THIRD: LevelPlan[] = [
-  reuse('s-share', 't3-share'),
   {
     id: 't3-between', title: 'Dim lights',
     intro: '2 < _ < 3 means more than 2 and less than 3. No whole number fits, so you’ll need to divide.',
@@ -151,6 +161,17 @@ const THIRD: LevelPlan[] = [
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 2' }],
+  },
+  {
+    id: 't3-squeeze', title: 'Squeeze',
+    intro: 'Now the way out is a tight fit as well. The vault will take anything worth what it holds.',
+    hint: 'A whole number less a small fraction fits the door. The lamp needs 9 and 6, so get the 1 out of the vault, and pay for it with the others.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['3', '4', '6', '9', '÷', '−'], vaults: [{ id: 'v1', eq: '[5] [÷] [1] = _ _ _' }], lamps: [{ id: 'l1', eq: '1 < _ _ _ < 2' }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '3 < _ _ _ _ _ < 4' }],
   },
   reuse('s-shut', 't3-shut'),
   {
@@ -165,6 +186,32 @@ const THIRD: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 4' }],
   },
   reuse('s-spend', 't3-spend'),
+  {
+    id: 't3-fires', title: 'Two fires',
+    intro: 'What one forge makes, the other can use.',
+    hint: '100 is 4 × 25, and it takes both forges to make 25 without the 4. For the door and the lamp, make 21 and 24.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['3', '4', '6', '7', '+', '×', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }, { id: 'f2', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '_ = 24' }], chests: [{ id: 'c1', eq: '_ _ _ = 100', tiles: ['★'] }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ = 21' }],
+  },
+  {
+    id: 't3-through', title: 'No way back',
+    intro: 'This door can be changed from both sides, so you can shut it behind you. Whatever you take through, make sure you can get home.',
+    hint: 'Go in with 9 − 3. The lamp wants that too, so open the door from inside with something else that makes 6.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['3', '5', '9', '−'] },
+      { id: 'b', cell: [1, 1], tiles: ['2', '+'], vaults: [{ id: 'v1', eq: '[8] [−] [4] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 6' }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 6', twoWay: true },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 7' },
+    ],
+  },
   {
     id: 't3-finale', title: 'All together',
     intro: 'Three extra stars, and a vault that has to be emptied more than once.',
@@ -198,10 +245,10 @@ const THIRD_HUB: LevelPlan = {
   hint: 'Any number divided by itself is 1, and so is the difference between neighbours. For the stairs, think of 74 as 72 + 2.',
   start: 'deck',
   rooms: [
-    { id: 'deck', name: 'Deck', cell: [0, 1], tiles: ['8', '8', '×'], portals: ['t3-share', 't3-between', 't3-shut'], starChests: [{ id: 'k1', stars: 2, tiles: ['2'] }, { id: 'k2', stars: 1, tiles: ['÷'] }] },
+    { id: 'deck', name: 'Deck', cell: [0, 1], tiles: ['8', '8', '×'], portals: ['t3-between', 't3-squeeze', 't3-shut'], starChests: [{ id: 'k1', stars: 2, tiles: ['2'] }, { id: 'k2', stars: 1, tiles: ['÷'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['t3-slices'], bonus: true, glass: true },
-    { id: 'study', name: 'Study', cell: [1, 1], tiles: ['9'], portals: ['t3-forge', 't3-spend'], vaults: [{ id: 'v1', eq: '[2] [+] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['−'] }, { id: 'k6', stars: 3, tiles: ['1'] }] },
-    { id: 'loft', name: 'Loft', cell: [1, 0], tiles: ['÷'], portals: ['t3-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['4'] }] },
+    { id: 'study', name: 'Study', cell: [1, 1], tiles: ['9'], portals: ['t3-forge', 't3-spend', 't3-fires'], vaults: [{ id: 'v1', eq: '[2] [+] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['2'] }, { id: 'k4', stars: 1, tiles: ['−'] }, { id: 'k6', stars: 3, tiles: ['1'] }] },
+    { id: 'loft', name: 'Loft', cell: [1, 0], tiles: ['÷'], portals: ['t3-through', 't3-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['4'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [

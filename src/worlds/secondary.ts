@@ -23,14 +23,14 @@ const FIRST: LevelPlan[] = [
   },
   {
     id: 'a1-odd', title: 'Odd and even',
-    intro: 'A negative number is one tile here. It stays whole when you raise it to a power, so −4 squared is −4 × −4.',
-    hint: 'Only an odd power of a negative number is negative. That lamp needs the only 3, so the other one has to do without it.',
+    intro: 'A negative number is one tile here. It stays whole when you raise it to a power, so −4 squared is −4 × −4. The forge turns an answer into a single tile.',
+    hint: 'Only an odd power of a negative number is negative. For the chest, forge something to square.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['−3', '−2', '3', '2', '5', '6', '^', '^', '−'], lamps: [{ id: 'l1', eq: '_ _ _ = 9' }, { id: 'l2', eq: '_ _ _ = −8' }] },
+      { id: 'a', cell: [0, 0], tiles: ['−2', '−2', '2', '2', '3', '^', '×'], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: '_ _ _ = −8' }], chests: [{ id: 'c1', eq: '_ _ _ = 36', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = −1' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 4' }],
   },
   {
     id: 'a1-root', title: 'Square deal',
@@ -44,29 +44,44 @@ const FIRST: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 32' }],
   },
   {
-    id: 'a1-rough', title: 'Rough edges',
-    intro: 'Some square roots never come out even. They are kept exact here, so two of them can still make a whole number.',
-    hint: '√ 2 × √ 8 is √ 16. Which two numbers here multiply to 144? Lighting the lamp any other way leaves too little for the door.',
+    id: 'a1-cellar', title: 'Root cellar',
+    intro: 'The √ tile works on the number after it. A tile like √2 is a finished number of its own.',
+    hint: '√ 8 is worth the same as 2 × √2, so you can trade one for the other, and trade back once the chest is open. For the lamp, think of 6 as √ 36.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '4', '8', '9', '18', '√', '√', '√', '+'], chests: [{ id: 'c1', eq: '_ _ _ _ = 5', tiles: ['×'] }], lamps: [{ id: 'l1', eq: '_ _ _ _ _ = 12' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '5', '×', '√', '√2'], vaults: [{ id: 'v1', eq: '[√] [8] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ _ = 6' }], chests: [{ id: 'c1', eq: '_ _ × √2 = 4', tiles: ['×', '√2', '18'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ _ = 11' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '_ _ _ = 10' }],
   },
   {
-    id: 'a1-shut', title: 'Take away less',
-    intro: 'Taking away a negative number adds it. A lamp stays lit after its door has closed.',
-    hint: 'There are two ways to make 8, and you’ll need both. The − can make a number negative all by itself.',
+    id: 'a1-zero', title: 'To the power of nothing',
+    intro: 'Anything except 0, to the power of 0, is 1.',
+    hint: 'The door doesn’t care which number you raise to 0. A square root can undo a power: √ (8 ^ 2) is 8. The lamp and the way out both need a 64 in their own way.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 1], tiles: ['−6', '2', '3', '^', '+'] },
-      { id: 'b', cell: [1, 1], tiles: ['4', '−', '√'], lamps: [{ id: 'l1', eq: '_ _ _ = −2' }], chests: [{ id: 'c1', eq: '_ _ _ _ = 5', tiles: ['★'] }] },
+      { id: 'a', cell: [0, 1], tiles: ['0', '−2', '2', '6'] },
+      { id: 'b', cell: [1, 1], tiles: ['8'], lamps: [{ id: 'l1', eq: '√ ( _ ^ _ ) = 8' }] },
       { id: 'x', cell: [0, 0], goal: true },
     ],
     doors: [
-      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 8' },
-      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = −2' },
+      { id: 'd1', a: 'a', b: 'b', eq: '_ ^ _ = 1' },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ ^ _ = 64' },
+    ],
+  },
+  {
+    id: 'a1-carry', title: 'What you can carry',
+    intro: 'This door can be changed from either room. Take its tiles from the far side and it shuts behind you.',
+    hint: 'You don’t have to open the door with the same tiles on the way back: 9 is 3 + 6, and 3 ^ 2. Taking away a negative number adds it, so the vault holds a 5.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 1], tiles: ['−3', '3', '6', '^', '+'] },
+      { id: 'b', cell: [1, 1], tiles: ['8'], vaults: [{ id: 'v1', eq: '[2] [−] [−3] = _ _ _' }], lamps: [{ id: 'l1', eq: '_ _ _ = 9' }] },
+      { id: 'x', cell: [0, 0], goal: true },
+    ],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: '_ _ _ = 9', twoWay: true },
+      { id: 'd2', a: 'a', b: 'x', eq: '_ _ _ = 8' },
     ],
   },
   {
@@ -104,8 +119,8 @@ const FIRST_HUB: LevelPlan = {
   rooms: [
     { id: 'foyer', name: 'Foyer', cell: [0, 1], tiles: ['2', '4', '^'], portals: ['a1-power', 'a1-odd'], starChests: [{ id: 'k1', stars: 2, tiles: ['−1'] }, { id: 'k2', stars: 1, tiles: ['−'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['a1-cold'], bonus: true, glass: true },
-    { id: 'cloister', name: 'Cloister', cell: [1, 1], tiles: ['√'], portals: ['a1-root', 'a1-rough'], vaults: [{ id: 'v1', eq: '[16] [÷] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 2, tiles: ['+'] }] },
-    { id: 'belfry', name: 'Belfry', cell: [1, 0], tiles: ['−'], portals: ['a1-shut', 'a1-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['7'] }, { id: 'k6', stars: 2, tiles: ['×'] }] },
+    { id: 'cloister', name: 'Cloister', cell: [1, 1], tiles: ['√'], portals: ['a1-root', 'a1-cellar', 'a1-zero'], vaults: [{ id: 'v1', eq: '[16] [÷] [2] = _ _ _' }], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 2, tiles: ['+'] }] },
+    { id: 'belfry', name: 'Belfry', cell: [1, 0], tiles: ['−'], portals: ['a1-carry', 'a1-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['7'] }, { id: 'k6', stars: 2, tiles: ['×'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [
@@ -129,37 +144,37 @@ const SECOND: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'rect( _ _ ) = 12' }],
   },
   {
-    id: 'a2-corner', title: 'Cut corners',
-    intro: '',
-    hint: 'The door’s triangle can only be made one way here. The one of 18 can be made two ways, but one of them takes the number that the other lamp needs.',
+    id: 'a2-halves', title: 'Half measures',
+    intro: 'Half of an odd number falls between two whole ones. The vault compares areas, and it doesn’t mind which shapes they come from.',
+    hint: '4 and a half is half of 9. The door needs the 3 from the vault, which takes two trades: the 4 and 6 have to end up in there.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '2', '4', '6', '6', '6', '8', '9'], lamps: [{ id: 'l1', eq: 'rect( _ _ ) − tri( _ _ ) = 5' }, { id: 'l2', eq: 'tri( _ _ ) = 18' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '4', '6', '9', '12'], vaults: [{ id: 'v1', eq: 'tri( [8] [3] ) = rect( _ _ )' }], lamps: [{ id: 'l1', eq: '4 < tri( _ _ ) < 5' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'tri( _ _ ) = 24' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'rect( _ _ ) = 36' }],
   },
   {
-    id: 'a2-circle', title: 'Full circle',
-    intro: 'A circle’s area is π times its radius squared. The space is the radius.',
-    hint: 'Two squares that add up to 50 are 1 and 49. With those gone, there are two ways through the door, and only one leaves enough for the last lamp.',
+    id: 'a2-trade', title: 'Full circle',
+    intro: 'A circle’s area is π times its radius squared. The space is the radius. There is a π in the vault, if you can pay for it.',
+    hint: 'The vault is worth a circle of radius 3, and the chest gives you a spare 3. For the lamp, one square less another is 12.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '1', '2', '3', '4', '7', '9', '12'], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = _ × π' }, { id: 'l2', eq: 'disc( _ ) + disc( _ ) = 50 × π' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '12', '16'], vaults: [{ id: 'v1', eq: '[π] × [9] = disc( _ )' }], lamps: [{ id: 'l1', eq: 'disc( _ ) − disc( _ ) = _ × _' }], chests: [{ id: 'c1', eq: 'disc( _ ) = _ × _', tiles: ['3'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'disc( _ ) = _ × π' }],
   },
   {
     id: 'a2-long', title: 'The long way round',
-    intro: 'This figure is worth the length of its longest side, in gold.',
-    hint: 'Square the two short sides and add them. 65 is 1 + 64 or 16 + 49, and you can use both. That settles how to make 50.',
+    intro: 'This figure is worth the length of its longest side, in gold. The forge makes that length into a tile, so it can be a side of the next triangle.',
+    hint: 'For the chest, 8 and 15 give 17, and two of your tiles make 15. That triangle has to come out of the forge again to light the lamp.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '4', '5', '5', '7', '8', '65', '80'], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = √ 50' }, { id: 'l2', eq: 'hyp( _ _ ) = √ _' }] },
+      { id: 'a', cell: [0, 0], tiles: ['5', '6', '8', '9', '12'], forges: [{ id: 'f1', eq: 'hyp( _ _ ) = _' }], lamps: [{ id: 'l1', eq: 'hyp( _ _ ) = 15' }], chests: [{ id: 'c1', eq: 'hyp( _ _ ) = 17', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = √ 65' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'hyp( _ _ ) = 10' }],
   },
   {
     id: 'a2-square', title: 'Squaring the circle',
@@ -188,16 +203,20 @@ const SECOND: LevelPlan[] = [
     ],
   },
   {
-    id: 'a2-paper', title: 'Squared paper',
-    intro: 'A riddle, if you want one. The wall shows you how to read the pictures. Lighting both lamps takes every tile.',
+    id: 'a2-paper', title: 'Two walls',
+    intro: 'A riddle, if you want one. The same pictures don’t have to mean the same thing in every room. Lighting both lamps takes every tile.',
     hint: '',
     start: 'a',
-    // Each is worth its area. Both lamps: 4 + 5, 6 − 1 and 2 ^ 2.
+    // The first room counts sides, and the second one squares. Both lamps: 1 + 6, 2 × 5 and 4 + 7.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['tile2x2:4 = 4', 'half3x2:3 + half3x2:3 = tile3x2:6'], tiles: ['1', '2', '2', '4', '5', '6', '+', '−', '^'], lamps: [{ id: 'l1', eq: 'tile3x2:6 + half3x2:3 = _ _ _' }, { id: 'l2', eq: 'half3x2:3 + diamond:2 = _ _ _' }] },
-      { id: 'x', cell: [1, 0], goal: true },
+      { id: 'a', cell: [0, 1], clues: ['tile2x2:4 = 4', 'half2x2:3 = 3'], tiles: ['1', '2', '4', '5', '6', '7', '+', '+', '×'], lamps: [{ id: 'l1', eq: 'tile3x2:4 + ell:6 = _ _ _' }] },
+      { id: 'b', cell: [1, 1], clues: ['tile2x2:4 = 4', 'tile3x2:6 = 6'], lamps: [{ id: 'l2', eq: 'tile3x3:9 + half2x2:2 = _ _ _' }] },
+      { id: 'x', cell: [0, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'tile2x2:4 = _ _ _' }],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: 'tile3x3:4 + tile3x2:4 = _ _ _', stays: true },
+      { id: 'd2', a: 'a', b: 'x', eq: 'tile2x2:4 + half2x2:3 = _ _ _' },
+    ],
   },
 ];
 
@@ -207,9 +226,9 @@ const SECOND_HUB: LevelPlan = {
   hint: 'The same tiles have to open several doors here, so look for a second way to make each one. For the stairs, a triangle of 4 is part of the answer.',
   start: 'areas',
   rooms: [
-    { id: 'areas', name: 'Areas', cell: [0, 2], tiles: ['3', '4', '6'], portals: ['a2-plans', 'a2-corner'], starChests: [{ id: 'k1', stars: 2, tiles: ['5'] }, { id: 'k2', stars: 1, tiles: ['3'] }] },
+    { id: 'areas', name: 'Areas', cell: [0, 2], tiles: ['3', '4', '6'], portals: ['a2-plans', 'a2-halves'], starChests: [{ id: 'k1', stars: 2, tiles: ['5'] }, { id: 'k2', stars: 1, tiles: ['3'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [1, 2], portals: ['a2-paper'], bonus: true, glass: true },
-    { id: 'circles', name: 'Circles', cell: [0, 1], tiles: ['2', 'π'], portals: ['a2-circle'], starChests: [{ id: 'k3', stars: 1, tiles: ['2'] }] },
+    { id: 'circles', name: 'Circles', cell: [0, 1], tiles: ['2', 'π'], portals: ['a2-trade'], starChests: [{ id: 'k3', stars: 1, tiles: ['2'] }] },
     { id: 'corners', name: 'Right triangles', cell: [1, 1], tiles: ['4'], portals: ['a2-long'], starChests: [{ id: 'k4', stars: 2, tiles: ['4'] }] },
     { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['5'], portals: ['a2-square', 'a2-ground'], starChests: [{ id: 'k5', stars: 3, tiles: ['3'] }, { id: 'k6', stars: 2, tiles: ['4'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
@@ -260,13 +279,13 @@ const THIRD: LevelPlan[] = [
   {
     id: 'a3-back', title: 'Work backwards',
     intro: 'The green panel doesn’t have to say x = something. Any equation will do, as long as x can only be one number.',
-    hint: '3 is only one tile, but x can be another 3.',
+    hint: 'For the lamp, x is 3. That leaves a 5 for the door, and the forge can make one.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['1', '2', '3', '4', '6', '^', 'x:?'], setters: [{ id: 's1', eq: '_ × x:? = 12', sets: 'x' }], lamps: [{ id: 'l1', eq: '_ _ _ = 27' }] },
+      { id: 'a', cell: [0, 0], tiles: ['2', '2', '3', '4', '+', '×'], setters: [{ id: 's1', eq: '_ × x:? = 12', sets: 'x' }], forges: [{ id: 'f1', eq: '_ _ _ = _' }], lamps: [{ id: 'l1', eq: 'x:? ^ _ = 9' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'x:? + _ = 5' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'x:? + _ = 8' }],
   },
   {
     id: 'a3-chain', title: 'Knock-on effect',
@@ -307,15 +326,19 @@ const THIRD: LevelPlan[] = [
   },
   {
     id: 'a3-fruit', title: 'Fruit bowl',
-    intro: 'A riddle, if you want one. Each kind of fruit has its own number. Lighting both lamps takes every tile.',
+    intro: 'A riddle, if you want one. Each kind of fruit has its own price, and each shop has its own prices. Lighting both lamps takes every tile.',
     hint: '',
     start: 'a',
-    // An apple is 3 and a pear 5. Both lamps: 9 − 4, 3 + 8 and 6 ÷ 2.
+    // An apple is 3 and a pear 5 in the first shop, then 7 and 2. Both lamps: 8 − 2, 4 + 7 and 3 × 3.
     rooms: [
-      { id: 'a', cell: [0, 0], clues: ['apple1:3 = 3', 'pear2:10 + apple1:3 = 13'], tiles: ['2', '3', '4', '6', '8', '9', '+', '−', '÷'], lamps: [{ id: 'l1', eq: 'pear1:5 = _ _ _' }, { id: 'l2', eq: 'apple2:6 + pear1:5 = _ _ _' }] },
-      { id: 'x', cell: [1, 0], goal: true },
+      { id: 'a', cell: [0, 1], clues: ['apple1:3 = 3', 'pear2:10 + apple1:3 = 13'], tiles: ['2', '3', '3', '4', '7', '8', '+', '×', '−'], lamps: [{ id: 'l1', eq: 'pear1:5 + apple2:6 = _ _ _' }] },
+      { id: 'b', cell: [1, 1], clues: ['apple1:7 = 7', 'pear2:4 + apple1:7 = 11'], lamps: [{ id: 'l2', eq: 'apple1:7 + pear1:2 = _ _ _' }] },
+      { id: 'x', cell: [0, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'apple1:3 = _ _ _' }],
+    doors: [
+      { id: 'd1', a: 'a', b: 'b', eq: 'pear1:5 + pear1:5 = _ _ _', stays: true },
+      { id: 'd2', a: 'a', b: 'x', eq: 'apple1:3 + apple1:3 = _ _ _' },
+    ],
   },
 ];
 

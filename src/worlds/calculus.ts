@@ -49,15 +49,15 @@ const FIRST: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `∫ _ _ ${TWO_X} dx = 16` }],
   },
   {
-    id: 'c1-inside', title: 'What goes inside',
-    intro: 'This time the limits are set, and you choose what to integrate. It can have an x in it, or be just a number.',
-    hint: 'The area under a level line is a rectangle, and both lamps can be done that way. For the door, there are ways that use no numbers at all.',
+    id: 'c1-within', title: 'What goes inside',
+    intro: 'This time the limits are set, and you choose what to integrate. It can have an x in it, or be just a number. The vault gives up its curve for anything of the same area.',
+    hint: 'The vault’s area is 4. Trade 1 + 3 for what’s in it, then buy those back with a line that slopes down. The area under a level line is a rectangle, and the lamp can be done that way.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['2', '3', '4', '5', 'x', 'x', 'x', '+', '×', '−'], lamps: [{ id: 'l1', eq: '∫ 0 3 _ _ _ dx = 6' }, { id: 'l2', eq: '∫ 0 1 _ _ _ dx = 6' }] },
+      { id: 'a', cell: [0, 0], tiles: ['1', '3', '3', 'x', '+', '−'], vaults: [{ id: 'v1', eq: '∫ 0 2 [2] [×] [x] dx = _ _ _' }], lamps: [{ id: 'l1', eq: '∫ 0 1 _ _ _ dx = 6' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
-    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ 0 3 _ _ _ dx = 9' }],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ 0 2 _ _ _ dx = 4' }],
   },
   {
     id: 'c1-corners', title: 'Two corners',
@@ -104,7 +104,7 @@ const FIRST_HUB: LevelPlan = {
   rooms: [
     { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '3', '×'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c1-graphs'], bonus: true, glass: true },
-    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '5'], portals: ['c1-range', 'c1-inside'], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 1, tiles: ['2'] }] },
+    { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '5'], portals: ['c1-range', 'c1-within'], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 1, tiles: ['2'] }] },
     { id: 'grids', name: 'Matrices', cell: [1, 0], tiles: ['+', 'x'], portals: ['c1-corners', 'c1-det'], starChests: [{ id: 'k5', stars: 2, tiles: ['3'] }, { id: 'k6', stars: 1, tiles: ['1'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
@@ -174,11 +174,11 @@ const SECOND: LevelPlan[] = [
   },
   {
     id: 'c2-area', title: 'Under the curve',
-    intro: '',
-    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump, and using it saves the numbers for the lamps.',
+    intro: 'This forge turns an area into a number.',
+    hint: 'Swapping the limits turns an area negative. The curve sin x has an area of 2 under its first hump. Forge that for the chest, then use it on the door.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '0', '1', '2', '3', '4', 'x', 'x', 'sinx', 'π', '×'], lamps: [{ id: 'l1', eq: '∫ _ _ _ _ _ dx = −9' }, { id: 'l2', eq: '∫ _ _ _ dx = 6' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '2', '4', 'x', 'sinx', 'π', '×'], forges: [{ id: 'f1', eq: '∫ _ _ _ dx = _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −6' }], chests: [{ id: 'c1', eq: '∫ _ _ _ _ _ dx = 12', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: '∫ _ _ _ dx = 2' }],
@@ -256,12 +256,23 @@ const THIRD: LevelPlan[] = [
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = _ ^ _' }],
   },
   {
-    id: 'c3-ln', title: 'Natural log',
-    intro: '',
-    hint: 'ln x has 1 ÷ x as its derivative, but it’s wanted elsewhere: its area from 1 to e is exactly 1. The door can be 0 on both sides.',
+    id: 'c3-powers', title: 'Powers of e',
+    intro: 'Multiplying powers of e adds their exponents, and anything except zero to the power of 0 is 1.',
+    hint: 'The vault needs two numbers that add up to 5, and the 4 is wanted elsewhere. The chest can be 1 on both sides. For the lamp, e can be a limit.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['0', '1', '1', '2', '2', 'e', 'e', 'x', 'x', 'lnx'], lamps: [{ id: 'l1', eq: '∫ _ _ _ ÷ _ dx = −2' }, { id: 'l2', eq: '∫ _ _ _ dx = 1' }] },
+      { id: 'a', cell: [0, 0], tiles: ['0', '1', '3', '4', '5', 'x', 'x'], vaults: [{ id: 'v1', eq: '[e] × e ^ 4 = e ^ _ × e ^ _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = 3 × e − 3' }], chests: [{ id: 'c1', eq: 'd/dx( _ ^ _ ) = e ^ _', tiles: ['★'] }] },
+      { id: 'x', cell: [1, 0], goal: true },
+    ],
+    doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ^ _ ) = #4*x^3' }],
+  },
+  {
+    id: 'c3-ln', title: 'Natural log',
+    intro: '',
+    hint: 'ln x has 1 ÷ x as its derivative, but it’s wanted elsewhere: its area from 1 to e is exactly 1. For the chest, forge a 2. Anything divided by itself is 1, whatever x is.',
+    start: 'a',
+    rooms: [
+      { id: 'a', cell: [0, 0], tiles: ['1', '1', '3', '3', 'e', 'e', 'x', 'lnx'], forges: [{ id: 'f1', eq: '∫ _ _ _ ÷ _ dx = _' }], lamps: [{ id: 'l1', eq: '∫ _ _ _ dx = −1' }], chests: [{ id: 'c1', eq: '∫ _ _ _ dx = 3', tiles: ['★'] }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: 'd/dx( _ ) = _ ÷ _' }],
@@ -334,7 +345,7 @@ const THIRD_HUB: LevelPlan = {
   hint: 'The last door is gold, so it stays open once it’s been true for a moment. k can go back to what it was after that.',
   start: 'growth',
   rooms: [
-    { id: 'growth', name: 'eˣ and ln x', cell: [0, 1], tiles: ['e', 'x', 'x', '4'], portals: ['c3-own', 'c3-ln'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
+    { id: 'growth', name: 'eˣ and ln x', cell: [0, 1], tiles: ['e', 'x', 'x', '4'], portals: ['c3-own', 'c3-powers', 'c3-ln'], starChests: [{ id: 'k1', stars: 2, tiles: ['6'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c3-stretch'], bonus: true, glass: true },
     { id: 'knobs', name: 'Your choice', cell: [1, 1], tiles: ['5', '6'], setters: [{ id: 's1', eq: 'k:? = _', sets: 'k' }], portals: ['c3-tune', 'c3-flat'], starChests: [{ id: 'k3', stars: 2, tiles: ['9'] }, { id: 'k4', stars: 1, tiles: ['6'] }] },
     { id: 'roof', name: 'Rooftop', cell: [1, 0], tiles: ['5', '+'], portals: ['c3-mix', 'c3-finale'], starChests: [{ id: 'k5', stars: 3, tiles: ['x'] }, { id: 'k6', stars: 2, tiles: ['4'] }] },
@@ -344,7 +355,7 @@ const THIRD_HUB: LevelPlan = {
     { id: 'h1', a: 'growth', b: 'knobs', eq: 'd/dx( _ ^ _ ) = e ^ _' },
     { id: 'h2', a: 'knobs', b: 'roof', eq: 'det( k:? _ _ k:? ) = 1' },
     { id: 'h3', a: 'roof', b: 'stairs', eq: '∫ 0 k:? _ _ _ dx = 8', stays: true },
-    { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 10, stays: true },
+    { id: 'h4', a: 'growth', b: 'riddle', eq: '', stars: 12, stays: true },
   ],
 };
 

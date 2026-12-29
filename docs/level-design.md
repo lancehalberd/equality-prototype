@@ -12,9 +12,13 @@ and the tests check them. Read this before making or changing a level, and add t
   then integrate has a job. One that only sits next to an integral feels forced.
 - One answer for each equation can still work, when the challenge is the order: closing a door behind you, using a forge twice, or
   setting x to one value for a chest and another for the door.
-- A starting point with only one answer is fine, especially on a first floor, as long as it doesn't settle the rest too.
-  Check by solving that equation first: what's left should still offer a choice, with one option that spoils the rest.
-  Between the limits (`c1-range`) works this way.
+- **Never determined all the way through.** When testing a level, do the steps with only one answer first, and keep going until every
+  equation left has a choice. If that finishes the level with every star, there was nothing to decide, and it needs another
+  look. The same goes for a floor and its stairs. A first step with only one answer is fine, especially on a first floor, as long as
+  the rest isn't settled by it: Slopes (`c1-slopes`) and Between the limits (`c1-range`) both start that way.
+  `src/game/determined.ts` does this check. A test applies it to every tower and lists the older levels still to be reworked.
+  Chests and gold doors count as single-answer steps, because they give their tiles back whichever answer you find.
+  Riddle levels are left out: there the work is reading the pictures.
 - Leaving with one star should be easy. Each further star should take a better plan.
 
 Good examples: Rotation chest (`c2-turn`), where the forge is needed twice and the door wants the same tiles,
@@ -44,6 +48,6 @@ and Change of mind (`a3-swap`), where no single x is right for everything.
 
     npm run review -- calculus
 
-counts the answers to each equation and the steps for each number of stars, points out levels with few choices and a short plan, and
+counts the answers to each equation and the steps for each number of stars, points out levels with few choices, a short plan or nothing to decide, and
 lists memorable equations that are used more than once. Treat what it finds as a reason to look again, not as a fault.
 `npm run solve -- c2-turn` prints a level's shortest solutions.

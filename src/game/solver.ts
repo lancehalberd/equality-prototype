@@ -23,7 +23,7 @@ const bag = (inv: Tile[]) => [...inv].sort().join(' ');
 export const answers = (eq: Equation, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most = Infinity, set?: Settings) =>
   fillings(eq, row, open, inv, most, r => (check(eq, r, set).solved ? '' : null));
 /** Every way to fill some spaces that reads as maths. `sort` turns a row down with null, or says what sets it apart. */
-function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most: number, sort: (row: (Tile | null)[]) => string | null): (Tile | null)[][] {
+export function fillings(eq: Pick<Equation, 'cells' | 'sides' | 'slotSides'>, row: readonly (Tile | null)[], open: readonly number[], inv: readonly Tile[], most: number, sort: (row: (Tile | null)[]) => string | null): (Tile | null)[][] {
   const out: (Tile | null)[][] = [], known = new Set<string>(), cur = [...row], left = new Map<Tile, number>();
   for (const t of inv) left.set(t, (left.get(t) ?? 0) + 1);
   const cells = eq.cells, free = new Set(open);

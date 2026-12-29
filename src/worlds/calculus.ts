@@ -18,10 +18,10 @@ const FIRST: LevelPlan[] = [
   {
     id: 'c1-slopes', title: 'Slopes',
     intro: 'd/dx takes the derivative of whatever you put in its brackets. x is a tile, like a number.',
-    hint: 'Only one of these needs a power. There’s another way to write x².',
+    hint: 'Only one of these has to use a power. There’s more than one way to write x², and more than one way to write 2x.',
     start: 'a',
     rooms: [
-      { id: 'a', cell: [0, 0], tiles: ['x', 'x', 'x', '2', '3', '^', '×'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${THREE_X2}` }] },
+      { id: 'a', cell: [0, 0], tiles: ['x', 'x', 'x', 'x', '2', '3', '^', '^', '×', '+'], lamps: [{ id: 'l1', eq: `d/dx( _ _ _ ) = ${THREE_X2}` }, { id: 'l2', eq: 'd/dx( _ _ _ ) = 2' }] },
       { id: 'x', cell: [1, 0], goal: true },
     ],
     doors: [{ id: 'd1', a: 'a', b: 'x', eq: `d/dx( _ _ _ ) = ${TWO_X}` }],
@@ -102,17 +102,17 @@ const FIRST_HUB: LevelPlan = {
   hint: 'The integral of a derivative gives back what you started with: its value at the top limit, minus its value at the bottom one. The last door can be done without a power.',
   start: 'slopes',
   rooms: [
-    { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '2', '×'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
+    { id: 'slopes', name: 'Derivatives', cell: [0, 1], tiles: ['x', '3', '×'], portals: ['c1-slopes', 'c1-constant'], starChests: [{ id: 'k1', stars: 2, tiles: ['x'] }, { id: 'k2', stars: 1, tiles: ['^'] }] },
     { id: 'riddle', name: 'Bonus riddle', cell: [0, 2], portals: ['c1-graphs'], bonus: true, glass: true },
     { id: 'areas', name: 'Integrals', cell: [1, 1], tiles: ['0', '5'], portals: ['c1-range', 'c1-inside'], starChests: [{ id: 'k3', stars: 2, tiles: ['4'] }, { id: 'k4', stars: 1, tiles: ['2'] }] },
     { id: 'grids', name: 'Matrices', cell: [1, 0], tiles: ['+', 'x'], portals: ['c1-corners', 'c1-det'], starChests: [{ id: 'k5', stars: 2, tiles: ['3'] }, { id: 'k6', stars: 1, tiles: ['1'] }] },
     { id: 'stairs', cell: [0, 0], goal: true },
   ],
   doors: [
-    { id: 'h1', a: 'slopes', b: 'areas', eq: 'd/dx( _ _ _ ) = 2' },
+    { id: 'h1', a: 'slopes', b: 'areas', eq: 'd/dx( _ _ _ ) = 3' },
     { id: 'h2', a: 'areas', b: 'grids', eq: '∫ _ _ _ dx = 10' },
     { id: 'h3', a: 'grids', b: 'stairs', eq: '∫ 0 _ d/dx( _ _ _ ) dx = 8', stays: true },
-    { id: 'h4', a: 'slopes', b: 'riddle', eq: '', stars: 7, stays: true },
+    { id: 'h4', a: 'slopes', b: 'riddle', eq: '', stars: 8, stays: true },
   ],
 };
 

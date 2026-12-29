@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { WORLDS, hubWithRewards } from '../src/worlds/index.ts';
 import { analyse } from '../src/game/analyse.ts';
 import { check, parseEquation } from '../src/game/equation.ts';
+import { determined } from '../src/game/determined.ts';
 import { solve } from '../src/game/solver.ts';
 import { reachableRooms } from '../src/game/access.ts';
 import { equationIds, newState, openStarChest, place, settersOf, shift, take, walk, type Outcome, type State } from '../src/game/rules.ts';
@@ -351,4 +352,12 @@ test('levels with a variable have no decimals, and the others keep them', () => 
   const ids = WORLDS.flatMap(w => w.floors.flatMap(f => [f.hub, ...f.levels])).filter(hasVariables).map(l => l.id);
   assert.deepEqual(ids, ['a3-hub', 'at-one', 'at-two', 'a3-set', 'a3-back', 'a3-chain', 'a3-swap', 'a3-finale', 'c1-hub', 'c1-slopes', 'c1-constant', 'c1-range', 'c1-inside',
     'c2-hub', 'c2-waves', 'c2-half', 'c2-trip', 'c2-build', 'c2-area', 'c2-turn', 'c2-finale', 'c3-hub', 'c3-own', 'c3-ln', 'c3-tune', 'c3-flat', 'c3-mix', 'c3-finale']);
+});
+
+test('no floor or level of a tower can be finished, with every star, by single-answer steps alone', () => {
+  // Made before the rule. Take a level off this list when it's reworked, and don't add to it.
+  const waiting = ['t1-chest', 't2-brackets', 't3-between', 'a1-power', 'a1-rough', 'a2-corner', 'a2-circle', 'a2-long', 'c1-inside', 'c2-waves'];
+  const breaks = TOWER_FLOORS.flatMap(({ f }) => [hubWithRewards(f), ...f.levels.filter(l => !hasRiddles(l))]).filter(l => determined(l)).map(l => l.id);
+  assert.deepEqual(breaks, waiting);
+  assert.deepEqual(determined(level('a1-power')), ['l1: 3 ^ 2', 'd1: 3 + 5']);
 });
